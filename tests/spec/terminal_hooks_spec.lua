@@ -51,6 +51,21 @@ describe("terminal session hooks", function()
 		end)
 	end)
 
+	it("registers alongside existing plugins in JSON-compatible tui.jsonc", function()
+		isolated(function(home)
+			local directory = home .. "/.config/opencode"
+			vim.fn.mkdir(directory, "p")
+			vim.fn.writefile({ '{"plugin":["./existing.js"]}' }, directory .. "/tui.jsonc")
+			installer.install("opencode", { home = home })
+			installer.install("opencode", { home = home })
+			local plugins = json(directory .. "/tui.jsonc").plugin
+			expect(#plugins).toBe(2)
+			expect(plugins[1]).toBe("./existing.js")
+			expect(plugins[2]).toBe("./foxvim-session.js")
+			expect(vim.fn.filereadable(directory .. "/tui.jsonc.foxvim-backup")).toBe(1)
+		end)
+	end)
+
 	it("keeps Codex features and profile configuration", function()
 		isolated(function(home)
 			vim.fn.mkdir(home .. "/.codex", "p")

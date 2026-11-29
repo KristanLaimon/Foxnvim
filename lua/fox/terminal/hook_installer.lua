@@ -147,14 +147,12 @@ function M.install(agent, options)
 		changed[#changed + 1] = path
 	end
 	if agent == "opencode" then
-		assert(
-			not read(directory .. "/tui.jsonc"),
-			"OpenCode tui.jsonc requires manual plugin registration; existing JSONC was preserved"
-		)
-		local tui_path, cli_path = directory .. "/tui.json", directory .. "/cli.json"
+		local jsonc_path = directory .. "/tui.jsonc"
+		local tui_path = read(jsonc_path) and jsonc_path or directory .. "/tui.json"
+		local cli_path = directory .. "/cli.json"
 		local state_home = options.state_home or (not options.home and vim.env.XDG_STATE_HOME) or home .. "/.local/state"
 		assert(
-			read(cli_path) or not (read(tui_path) or read(state_home .. "/opencode/kv.json")),
+			read(cli_path) or not (read(directory .. "/tui.json") or read(state_home .. "/opencode/kv.json")),
 			"OpenCode V2 preferences migration is pending; start OpenCode once before installing hooks"
 		)
 		local tui, cli = object(tui_path), object(cli_path)
