@@ -147,6 +147,10 @@ function _G.Smart_Close_Buffer(target_buf, force, tab_win)
 	if not vim.api.nvim_buf_is_valid(target_buf) then
 		return
 	end
+	if require("fox.ui.tabline").is_pinned(target_buf) then
+		vim.notify("Unpin this tab before closing it", vim.log.levels.WARN, { title = "Pinned Tabs" })
+		return
+	end
 	if not force and vim.bo[target_buf].buftype == "" and vim.bo[target_buf].modified then
 		require("fox.ui.unsaved_changes").confirm(target_buf, function()
 			_G.Smart_Close_Buffer(target_buf, true, tab_win)

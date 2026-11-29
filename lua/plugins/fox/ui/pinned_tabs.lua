@@ -67,7 +67,9 @@ end
 --- @param pinned_list string[]
 function M.save_pins(pinned_list)
 	local file = M.get_pins_file()
-	return store.save(file, { pinned = pinned_list })
+	local data = store.load(file, { pinned = {} })
+	data.pinned = pinned_list
+	return store.save(file, data)
 end
 
 --- Checks if a buffer is a valid code buffer tab.
@@ -267,6 +269,39 @@ function M.setup()
 	M._did_setup = true
 
 	local group = vim.api.nvim_create_augroup("FOXPinnedTabsAuto", { clear = true })
+
+	vim.api.nvim_create_autocmd({ "BufLeave", "BufWritePost", "VimLeavePre" }, {
+		group = group,
+		callback = function()
+			local buf = vim.api.nvim_get_current_buf()
+			if not require("fox.ui.tabline").is_pinned(buf) or not M.is_code_buffer(buf) then
+				return
+			end
+			local file = M.get_pins_file()
+			local data = store.load(file, { pinned = {} })
+			data.positions = data.positions or {}
+			data.positions[path.normalize(vim.api.nvim_buf_get_name(buf))] = vim.api.nvim_win_get_cursor(0)
+			local ok, err = store.save(file, data)
+			if not ok then
+				vim.notify("Cannot save pinned tab position: " .. tostring(err), vim.log.levels.ERROR)
+			end
+		end,
+	})
+	vim.api.nvim_create_autocmd("BufWinEnter", {
+		group = group,
+		callback = function(ev)
+			if vim.b[ev.buf].fox_pin_position_restored or not M.is_code_buffer(ev.buf) then
+				return
+			end
+			local data = store.load(M.get_pins_file(), { pinned = {} })
+			local position = data.positions and data.positions[path.normalize(vim.api.nvim_buf_get_name(ev.buf))]
+			if position and require("fox.ui.tabline").is_pinned(ev.buf) then
+				position[1] = math.min(position[1], vim.api.nvim_buf_line_count(ev.buf))
+				pcall(vim.api.nvim_win_set_cursor, 0, position)
+				vim.b[ev.buf].fox_pin_position_restored = true
+			end
+		end,
+	})
 
 	vim.api.nvim_create_autocmd({ "VimEnter", "DirChanged" }, {
 		group = group,

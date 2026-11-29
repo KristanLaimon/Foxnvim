@@ -498,7 +498,7 @@ end
 
 --- Opens an inline input at the cursor line for adding a review annotation.
 --- The input appears below the current line with its type in the border title.
---- Tab/S-Tab cycles types, Enter saves, Ctrl-J inserts newline, Esc cancels.
+--- Tab/S-Tab cycles types, Enter saves, Ctrl-J inserts newline, Esc enters normal mode or cancels.
 --- @param file_path string Relative file path
 --- @param line_nr integer Line number (1-based)
 --- @param cwd string Working directory
@@ -553,7 +553,7 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd)
 		end
 		local ann_type = ANNOTATION_TYPES[current_type_idx]
 		vim.api.nvim_win_set_config(win, {
-			title = string.format(" Add [%s] L%d (Tab/S-Tab:type Enter:save Ctrl-J:newline Esc:cancel) ", ann_type, line_nr),
+			title = string.format(" Add [%s] L%d (Tab/S-Tab:type Enter:save Ctrl-J:newline Esc:normal/cancel) ", ann_type, line_nr),
 			title_pos = "left",
 		})
 		vim.wo[win].winhighlight = "FloatBorder:FoxReview" .. ann_type .. ",FloatTitle:FoxReview" .. ann_type
@@ -707,7 +707,7 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd)
 	vim.keymap.set("n", "q", function()
 		finish(false)
 	end, kopts)
-	vim.keymap.set({ "n", "i" }, "<Esc>", function()
+	vim.keymap.set("n", "<Esc>", function()
 		finish(false)
 	end, kopts)
 

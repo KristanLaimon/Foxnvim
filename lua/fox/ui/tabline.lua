@@ -251,6 +251,10 @@ function M.close(buf, win, force)
 	if not vim.api.nvim_buf_is_valid(buf) then
 		return
 	end
+	if M.is_pinned(buf) then
+		vim.notify("Unpin this tab before closing it", vim.log.levels.WARN, { title = "Pinned Tabs" })
+		return
+	end
 	win = win or group_window()
 	local closed_tab = buf
 	buf = source(buf)

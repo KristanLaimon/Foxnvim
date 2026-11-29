@@ -92,10 +92,12 @@ local function set_code_toggles(buf)
 		return
 	end
 	code_maps[buf] = {}
-	for key, callback in pairs({ B = M.toggle_blame, s = M.toggle_rendering }) do
+	for _, key in ipairs({ "B", "s", "c", "C", "U", "da", "q", "r" }) do
 		code_maps[buf][key] = vim.api.nvim_buf_call(buf, function()
 			return vim.fn.maparg(key, "n", false, true)
 		end)
+	end
+	for key, callback in pairs({ B = M.toggle_blame, s = M.toggle_rendering }) do
 		vim.keymap.set("n", key, callback, { buffer = buf, silent = true, nowait = true })
 	end
 end
