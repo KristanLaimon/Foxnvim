@@ -186,6 +186,15 @@ if vim.g.neovide then
 	end
 end
 
+vim.api.nvim_create_autocmd({ "InsertEnter", "BufEnter" }, {
+	callback = function(args)
+		local ft = vim.bo[args.buf].filetype
+		if ft == "alpha" or ft == "dashboard" or ft == "neo-tree" then
+			vim.cmd.stopinsert()
+		end
+	end,
+})
+
 -- ============================================================================
 -- SHELL
 -- ============================================================================
