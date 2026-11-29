@@ -29,4 +29,28 @@ describe("fox.langs.latex", function()
 		expect(latex.formatters_by_ft.plaintex).toEqual({ "latexindent" })
 		expect(latex.formatters_by_ft.bib).toBe(nil)
 	end)
+
+	it("offers offline command documentation and replaces the typed command", function()
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "é \\sec" })
+		local items
+		require("fox.langs.latex.completion").get_completions(nil, { bufnr = buf, cursor = { 1, 7 } }, function(result)
+			items = result.items
+		end)
+		local section
+		for _, item in ipairs(items) do
+			if item.label == "\\section" then
+				section = item
+			end
+		end
+		expect(section.textEdit.range.start.character).toBe(3)
+		expect(section.textEdit.newText).toBe("\\section")
+		expect(section.documentation.value:find("\\section%*") ~= nil).toBe(true)
+	end)
+
+	it("does not offer command completions without a backslash", function()
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "section" })
+		require("fox.langs.latex.completion").get_completions(nil, { bufnr = buf, cursor = { 1, 7 } }, function(result)
+			expect(#result.items).toBe(0)
+		end)
+	end)
 end)

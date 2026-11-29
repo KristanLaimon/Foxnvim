@@ -414,8 +414,10 @@ local references = {
 
 function M.items(engine)
 	local result = {}
+	local docs = require("fox.langs.sql.function_docs")
 	for _, list in ipairs({ common, engines[engine] or {} }) do
 		for _, entry in ipairs(list) do
+			local expanded = (docs.engines[engine] or {})[entry[1]] or docs.common[entry[1]]
 			local signature = entry[1] .. "(" .. entry[2] .. ")"
 			result[#result + 1] = {
 				label = entry[1],
@@ -428,9 +430,9 @@ function M.items(engine)
 					value = "```sql\n"
 						.. signature
 						.. "\n```\n\n"
-						.. entry[3]
+						.. (expanded and expanded[1] or entry[3])
 						.. "\n\nExample:\n```sql\n"
-						.. entry[4]
+						.. (expanded and expanded[2] or entry[4])
 						.. "\n```\n\n[Engine documentation]("
 						.. (entry[5] or references[engine])
 						.. ")",

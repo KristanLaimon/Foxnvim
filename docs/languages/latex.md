@@ -11,6 +11,12 @@ opening a `.tex` or `.bib` file does not install tools.
 | Language server | `texlab` | Completion, diagnostics and navigation for `tex`, `plaintex` and `bib` |
 | Formatter | `latexindent` | Conform formatting for `tex` and `plaintex`; BibTeX uses Texlab's LSP formatter |
 | Treesitter | `latex`, `bibtex` | Syntax highlighting and structure |
+
+In LaTeX files, type a backslash to see locally bundled command completions.
+Their documentation includes explanations and examples for document structure,
+formatting, references, figures, lists, and math. It works offline; the reference
+link in each entry is optional. These commands complement Texlab's completions,
+which include project-specific symbols and depend on the language server.
 | Indentation | Two spaces | Fallback for TeX/BibTeX buffers; respects EditorConfig |
 
 Use `:FormatDocument` to format manually. The existing format-on-save behavior

@@ -37,6 +37,14 @@ local sources = {
 				~= nil
 		end,
 	},
+	fox_latex = {
+		name = "LaTeX",
+		module = "fox.langs.latex.completion",
+		score_offset = 100,
+		enabled = function()
+			return vim.bo.filetype == "tex"
+		end,
+	},
 	launch_json = {
 		name = "LaunchJson",
 		module = "plugins.fox.dev.launch_cmp",
