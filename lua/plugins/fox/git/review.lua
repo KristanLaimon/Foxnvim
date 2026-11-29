@@ -553,7 +553,11 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd)
 		end
 		local ann_type = ANNOTATION_TYPES[current_type_idx]
 		vim.api.nvim_win_set_config(win, {
-			title = string.format(" Add [%s] L%d (Tab/S-Tab:type Enter:save Ctrl-J:newline Esc:normal/cancel) ", ann_type, line_nr),
+			title = string.format(
+				" Add [%s] L%d (Tab/S-Tab:type Enter:save Ctrl-J:newline Esc:normal/cancel) ",
+				ann_type,
+				line_nr
+			),
 			title_pos = "left",
 		})
 		vim.wo[win].winhighlight = "FloatBorder:FoxReview" .. ann_type .. ",FloatTitle:FoxReview" .. ann_type

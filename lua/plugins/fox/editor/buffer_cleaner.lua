@@ -197,30 +197,13 @@ function _G.Smart_Close_Buffer(target_buf, force, tab_win)
 		if _G.Is_File_Deleted then
 			is_deleted = _G.Is_File_Deleted(target_buf)
 		else
-			is_deleted = vim.fn.filereadable(bname) == 0 and not vim.fn.isdirectory(bname)
+			is_deleted = vim.fn.filereadable(bname) == 0 and vim.fn.isdirectory(bname) == 0
 		end
 	end
 
-	-- Intercept closing a deleted file buffer when force is false.
-	-- Prompts a clean UI confirmation modal (Enter to continue, Esc to cancel) instead of raw Neovim error / `!` prompt.
 	if is_deleted and not force then
-		local filename = vim.fn.fnamemodify(bname, ":t")
-		if filename == "" then
-			filename = "buffer #" .. target_buf
-		end
-
-		vim.ui.select({
-			"🔥 Close deleted file buffer (" .. filename .. ")",
-			"❌ Cancel (Keep buffer)",
-		}, {
-			prompt = "[D] File was deleted from disk. Close buffer?",
-			format_item = function(item)
-				return item
-			end,
-		}, function(choice)
-			if choice and choice:find("Close") then
-				_G.Smart_Close_Buffer(target_buf, true, tab_win)
-			end
+		require("fox.ui.unsaved_changes").confirm(target_buf, function()
+			_G.Smart_Close_Buffer(target_buf, true, tab_win)
 		end)
 		return
 	end

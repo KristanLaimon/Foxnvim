@@ -47,6 +47,26 @@ describe("plugins.fox.editor.buffer_cleaner tab navigation", function()
 		expect(type(_G.Smart_Close_Buffer)).toBe("function")
 	end)
 
+	it("offers to save, discard, or cancel when closing a deleted file", function()
+		for _, choice in ipairs({ 5, 3, 4 }) do
+			local path = create_file("deleted.txt")
+			vim.cmd("edit " .. vim.fn.fnameescape(path))
+			local target = vim.api.nvim_get_current_buf()
+			os.remove(path)
+			_G.Smart_Close_Buffer(target)
+			expect(vim.bo.filetype).toBe("fox_unsaved_changes")
+			vim.api.nvim_win_set_cursor(0, { choice, 0 })
+			vim.fn.maparg("<CR>", "n", false, true).callback()
+			if choice == 5 then
+				expect(vim.api.nvim_buf_is_valid(target)).toBe(true)
+				vim.api.nvim_buf_delete(target, { force = true })
+			else
+				expect(vim.api.nvim_buf_is_valid(target)).toBe(false)
+			end
+			expect(vim.fn.filereadable(path)).toBe(choice == 3 and 1 or 0)
+		end
+	end)
+
 	it("switches to the right tab when closing a middle tab", function()
 		local f1 = create_file("tab1.txt")
 		local f2 = create_file("tab2.txt")

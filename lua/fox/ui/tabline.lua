@@ -475,7 +475,8 @@ local function card(buf, name, width, active)
 		or "BufferLineBackground"
 	local base = hl(group)
 	local icon, icon_group = require("fox.ui.icons").get("file", vim.api.nvim_buf_get_name(source(buf)))
-	local prefix = M.is_pinned(buf) and "📌 " or icon .. " "
+	local pin = M.is_pinned(buf) and "📌 " or ""
+	local prefix = pin .. icon .. " "
 	local suffix = vim.bo[source(buf)].modified and " ●" or ""
 	local d = vim.diagnostic.count(source(buf))
 	local diagnostic = (d[1] or 0) > 0 and "  " .. d[1] or (d[2] or 0) > 0 and "  " .. d[2] or ""
@@ -487,8 +488,8 @@ local function card(buf, name, width, active)
 	end
 	local body = " " .. prefix .. label .. suffix
 	local styled_prefix = escape(prefix)
-	if prefix ~= "" and not M.is_pinned(buf) then
-		styled_prefix = icon_highlight(group, icon_group) .. styled_prefix .. base
+	if prefix ~= "" then
+		styled_prefix = escape(pin) .. icon_highlight(group, icon_group) .. escape(icon .. " ") .. base
 	end
 	local result = hl("FoxTabSep" .. group)
 		.. ""

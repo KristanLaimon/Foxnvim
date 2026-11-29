@@ -244,6 +244,9 @@ local function restore_neotree(cwd)
 		-- A debounced scan can run after Query opens; establish its editor window now.
 		local state = require("neo-tree.sources.manager").get_state("filesystem")
 		require("neo-tree.ui.renderer").acquire_window(state)
+		if state.tree and state.tree.bufnr ~= state.bufnr then
+			state.tree = nil
+		end
 	end)
 	if vim.api.nvim_win_is_valid(win) then
 		vim.api.nvim_set_current_win(win)
