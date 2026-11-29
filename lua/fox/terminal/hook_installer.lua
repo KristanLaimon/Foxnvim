@@ -151,10 +151,12 @@ function M.install(agent, options)
 		local tui_path = read(jsonc_path) and jsonc_path or directory .. "/tui.json"
 		local cli_path = directory .. "/cli.json"
 		local state_home = options.state_home or (not options.home and vim.env.XDG_STATE_HOME) or home .. "/.local/state"
-		assert(
-			read(cli_path) or not (read(directory .. "/tui.json") or read(state_home .. "/opencode/kv.json")),
-			"OpenCode V2 preferences migration is pending; start OpenCode once before installing hooks"
-		)
+		if not read(cli_path) and (read(directory .. "/tui.json") or read(state_home .. "/opencode/kv.json")) then
+			if options.register_only then
+				return nil
+			end
+			error("OpenCode V2 preferences migration is pending; start OpenCode once before installing hooks")
+		end
 		local tui, cli = object(tui_path), object(cli_path)
 		for _, item in ipairs({ { tui, "./foxvim-session.js", "plugin" }, { cli, "./foxvim-session", "plugins" } }) do
 			item[1][item[3]] = item[1][item[3]] or {}

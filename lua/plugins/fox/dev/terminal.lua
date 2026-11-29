@@ -126,8 +126,8 @@ local function install_available_agent_hooks()
 	end
 	for _, agent in ipairs(supported_agents) do
 		if not agent_hook_attempted[agent] and vim.fn.executable(agent) == 1 then
-			agent_hook_attempted[agent] = true
 			local ok, err = pcall(require("fox.terminal.hook_installer").install, agent, { register_only = true })
+			agent_hook_attempted[agent] = not ok or err ~= nil
 			if not ok then
 				vim.notify("Could not register the " .. agent .. " session hook: " .. tostring(err), vim.log.levels.WARN)
 			end
