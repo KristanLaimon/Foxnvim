@@ -23,6 +23,8 @@ function M.attach(buf, root)
 end
 
 function M.setup()
+	require("fox.query.embedded").setup()
+	require("fox.query.embedded_diagnostics").setup()
 	vim.api.nvim_create_autocmd("FileType", {
 		pattern = "sql",
 		callback = function(args)

@@ -26,6 +26,27 @@ function M.get_completions(_, context, callback)
 	local state = query and query.states[vim.b[buf].fox_query_root or ""]
 	local items, seen = {}, {}
 	local engine = require("fox.langs.sql.dialect").read(buf) or vim.b[buf].fox_sql_dialect
+	local embedded, embedded_schema
+	if vim.bo[buf].filetype ~= "sql" and not engine and not vim.b[buf].fox_query_root then
+		local cursor = context.cursor or vim.api.nvim_win_get_cursor(0)
+		embedded = require("fox.query.embedded").at(buf, cursor[1] - 1, math.max(0, cursor[2] - 1))
+		if not embedded then
+			callback({ items = {} })
+			return function() end
+		end
+		local storage = require("fox.query.storage")
+		local root = storage.root()
+		local profile, fingerprint = require("fox.query.embedded").profile(root)
+		if profile then
+			engine = profile.engine
+			embedded_schema = storage.cache(root, fingerprint) or { tables = {}, relations = {} }
+		end
+		if not engine then
+			callback({ items = {} })
+			return function() end
+		end
+		state = { metadata = embedded_schema }
+	end
 	if engine then
 		for _, item in ipairs(require("fox.langs.sql.functions").items(engine)) do
 			items[#items + 1], seen[item.label] = item, true
@@ -70,10 +91,13 @@ function M.get_completions(_, context, callback)
 		local alias = prefix:match("([%w_]+)%.[%w_]*$")
 		local nodes = {}
 		-- Keep schema and keyword completions available when statement analysis is too expensive.
-		if vim.api.nvim_buf_get_offset(buf, count) <= 128 * 1024 then
+		if (embedded and #embedded.text or vim.api.nvim_buf_get_offset(buf, count)) <= 128 * 1024 then
 			local sql = require("fox.query.sql")
-			local text = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
+			local text = embedded and embedded.text or table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
 			local offset = vim.api.nvim_buf_get_offset(buf, row) + #prefix + 1
+			if embedded then
+				offset = offset - vim.api.nvim_buf_get_offset(buf, embedded.row) - embedded.col
+			end
 			local statement, statement_offset = text, offset
 			for _, scope in ipairs(sql.statements(text, metadata.syntax or metadata.engine) or {}) do
 				if offset >= scope.first and offset <= scope.last then

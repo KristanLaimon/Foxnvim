@@ -164,6 +164,12 @@ function M.detach(win)
 	if not view then
 		return
 	end
+	if view.embedded then
+		local item = view.consoles[view.active]
+		if item and item.client then
+			item.client:close()
+		end
+	end
 	views[win] = nil
 	hide(view)
 	ui.close(view.result_popup)

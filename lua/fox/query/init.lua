@@ -747,7 +747,11 @@ end
 function M.refresh_view(state)
 	state = run_state(state)
 	if state.inline then
-		if vim.api.nvim_get_current_win() == state.sql_win and vim.api.nvim_get_current_buf() == state.active then
+		if
+			not state.embedded
+			and vim.api.nvim_get_current_win() == state.sql_win
+			and vim.api.nvim_get_current_buf() == state.active
+		then
 			mark_statement(state)
 		end
 		inline.refresh(state)
@@ -2112,6 +2116,54 @@ function M.autorun(state)
 	M.run("statement", statement, nil, nil, true)
 end
 
+function M.run_embedded(popup)
+	local buf, win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+	local root = storage.root()
+	local profile = require("fox.query.embedded").profile(root)
+	if not profile then
+		notify("Connect in Query Mode first", vim.log.levels.WARN)
+		return
+	end
+	local cursor = vim.api.nvim_win_get_cursor(win)
+	local statement, err = require("fox.query.embedded").statement(buf, cursor[1] - 1, cursor[2], profile.engine)
+	if not statement then
+		notify(err, vim.log.levels.WARN)
+		return
+	end
+	local view = inline.current()
+	if view and not view.embedded then
+		notify("Cannot run embedded SQL from a Query pane", vim.log.levels.WARN)
+		return
+	end
+	if not view then
+		inline.detach(win)
+		local workspace = M.state(root)
+		view = inline.attach(workspace, win, buf, bind_result_cells)
+		view.embedded, view.consoles = true, { [buf] = { status = "idle", params = {} } }
+		vim.api.nvim_create_autocmd("BufWipeout", {
+			buffer = buf,
+			once = true,
+			callback = function()
+				local item = view.consoles[buf]
+				if item and item.client then
+					item.client:close()
+				end
+				if inline.owns(win, buf) then
+					inline.detach(win)
+				end
+			end,
+		})
+	end
+	local item = view.consoles[buf]
+	if item.profile and storage.fingerprint(item.profile) ~= storage.fingerprint(profile) then
+		if item.client then
+			item.client:close()
+		end
+		item.client, item.profile, item.restore_attempted = nil, nil, nil
+	end
+	M.run("statement", statement, nil, nil, false, popup, view)
+end
+
 function M.run(kind, supplied_sql, supplied_params, source_table, automatic, popup, state)
 	if kind and not vim.tbl_contains({ "statement", "selection", "section", "file" }, kind) then
 		notify("Choose statement, selection, section, or file", vim.log.levels.WARN)
@@ -2290,6 +2342,11 @@ function M.run(kind, supplied_sql, supplied_params, source_table, automatic, pop
 		end
 		if supplied_params or prepared.parameters == 0 then
 			confirm_and_execute()
+			return
+		end
+		if state.embedded then
+			connection.busy = false
+			notify("Set parameter values in Query Mode before running this statement", vim.log.levels.WARN)
 			return
 		end
 		local engine = require("fox.langs.sql.dialect").read(buf) or item.syntax or profile.engine

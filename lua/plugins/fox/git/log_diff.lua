@@ -365,18 +365,15 @@ function M.fetch_file_diff(cwd, commit_hash, filepath, status, full_file)
 	end
 
 	local pathspec = ":(literal)" .. filepath
-	local raw_diff = git.lines(
-		{
-			"show",
-			"--format=",
-			"--color=never",
-			full_file and "--unified=1000000000" or "--unified=3",
-			commit_hash,
-			"--",
-			pathspec,
-		},
-		cwd
-	)
+	local raw_diff = git.lines({
+		"show",
+		"--format=",
+		"--color=never",
+		full_file and "--unified=1000000000" or "--unified=3",
+		commit_hash,
+		"--",
+		pathspec,
+	}, cwd)
 
 	if #raw_diff == 0 then
 		-- Try diff against parent explicitly

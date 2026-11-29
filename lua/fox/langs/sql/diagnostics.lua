@@ -83,7 +83,7 @@ function M.parse(output, lines)
 	return diagnostics
 end
 
-function M.check(buf)
+function M.check(buf, force_syntax)
 	if not vim.api.nvim_buf_is_valid(buf) then
 		return
 	end
@@ -113,7 +113,7 @@ function M.check(buf)
 	)
 	local root = vim.b[buf].fox_sql_root or vim.b[buf].fox_query_root or require("fox.query.storage").root()
 	local settings = require("fox.query.storage").load(root, "settings.json", {})
-	if not settings or settings.sql_syntax_check ~= true then
+	if not force_syntax and (not settings or settings.sql_syntax_check ~= true) then
 		vim.b[buf].fox_sql_syntax_status = "general syntax off; dialect checks on"
 		return
 	end

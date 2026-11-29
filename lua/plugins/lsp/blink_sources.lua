@@ -29,7 +29,12 @@ local sources = {
 		module = "fox.query.completion",
 		score_offset = 100,
 		enabled = function()
-			return vim.bo.filetype == "sql" and (vim.b.fox_sql_dialect ~= nil or vim.b.fox_query_root ~= nil)
+			if vim.bo.filetype == "sql" then
+				return vim.b.fox_sql_dialect ~= nil or vim.b.fox_query_root ~= nil
+			end
+			local cursor = vim.api.nvim_win_get_cursor(0)
+			return require("fox.query.embedded").at(vim.api.nvim_get_current_buf(), cursor[1] - 1, math.max(0, cursor[2] - 1))
+				~= nil
 		end,
 	},
 	launch_json = {
