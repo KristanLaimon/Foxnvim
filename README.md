@@ -11,13 +11,27 @@
         support for multiple languages, and easy LSP, linter, and formatter configuration.
         Everything you need for a <strong>full-stack experience</strong>, with minimal dependencies.
   </span>
-  <br><a href="#what-this-plugin-does">Overview</a> | <a href="#installation">Installation</a> | <a href="#compatibility">Compatibility</a> | <a href="#features">Features</a> | <a href="#prs-and-building">PR's &amp; Customizing it to your liking</a><br><br>
+  <br><a href="#what-this-plug
+
+
+
+in-does">Overview</a> | <a href="#installation">Installation</a> | <a href="#compatibility">Compatibility</a> | <a href="#features">Features</a> | <a href="#prs-and-building">PR's &amp; Customizing it to your liking</a><br><br>
 </p>
 
 > You won't need anything else as IDE. A friendly drop-in replacement for your editor.
 ---
 
+## Dashboard & Main menu
 
+https://github.com/user-attachments/assets/7533ccda-04d9-4dea-9e24-48765f0dc72f
+
+<p align="center"><em>The usual flow, from the start, to opening a project.</em>, for fast access to your projects, it includes a "Recent" tab so you can quickly return where you were.</p>
+
+https://github.com/user-attachments/assets/24efe570-384f-4004-a216-273b05d2f7da
+
+<p align="center"><em>Hand-crafted git manager 'git center' built-in (Foxnvim specific)</em>. This Git-Center includes stashing, logs, branch management, pulling, rebasing, & git review mode.</p>
+
+---
 
 Language Support:
 
