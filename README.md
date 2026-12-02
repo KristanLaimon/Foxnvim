@@ -2,11 +2,22 @@
   <img width="99%" height="auto" alt="image" src="https://github.com/user-attachments/assets/9bd6eeb4-e422-48de-8470-e75599960769" />
   <br></br>
   <a href="https://github.com/KristanLaimon/nvim/stargazers"><img src="https://img.shields.io/github/stars/KristanLaimon/nvim?style=flat-square" alt="GitHub Stars"></a>
+  <a href="https://neovim.io/"><img src="https://img.shields.io/badge/Neovim-%3E%3D0.12.4-57A143?style=flat-square&amp;logo=neovim&amp;logoColor=white" alt="Neovim 0.12.4 or newer"></a>
+  <br>
+  <strong>Foxnvim</strong>
+  <br>
+  <span style="display:block;font-size:1.25rem;">
+        A fast, IDE-like Neovim configuration for fox developers, with Git, SQL queries,
+        support for multiple languages, and easy LSP, linter, and formatter configuration.
+        Everything you need for a <strong>full-stack experience</strong>, with minimal dependencies.
+  </span>
+  <br><a href="#what-this-plugin-does">Overview</a> | <a href="#installation">Installation</a> | <a href="#compatibility">Compatibility</a> | <a href="#features">Features</a> | <a href="#prs-and-building">PR's &amp; Customizing it to your liking</a><br><br>
 </p>
 
-> My personal neovim configuration with IDE features, many QOL and batteries-included for common coding workflows.
-
+> You won't need anything else as IDE. A friendly drop-in replacement for your editor.
 ---
+
+
 
 Language Support:
 
@@ -14,8 +25,6 @@ Language Support:
   <img width="80%" height="auto" alt="image" src="https://github.com/user-attachments/assets/7b90ca21-dc22-4455-ad09-c131d7c823d0" />
 </p>
 
-
-> 🦊 **Neovim Version:** Tested and compatible with >= **v0.12.4**.
 
 ---
 
