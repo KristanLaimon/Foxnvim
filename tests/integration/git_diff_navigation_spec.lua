@@ -1,4 +1,17 @@
 local t = require("fox.lib.foxnvim.test")
+local clipboard = { lines = {}, regtype = "v" }
+local function copy(lines, regtype)
+	clipboard.lines, clipboard.regtype = lines, regtype
+end
+local function paste()
+	return clipboard.lines, clipboard.regtype
+end
+vim.g.clipboard = {
+	name = "Git diff test clipboard",
+	copy = { ["+"] = copy, ["*"] = copy },
+	paste = { ["+"] = paste, ["*"] = paste },
+	cache_enabled = 0,
+}
 local mode = require("plugins.fox.git.diff_mode")
 require("lazy").load({ plugins = { "neo-tree.nvim" } })
 
