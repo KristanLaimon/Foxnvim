@@ -7,14 +7,19 @@ require("lazy").load({ plugins = { "neo-tree.nvim" } })
 t.describe("Neo-tree cursor centering", function()
 	t.it("centers long trees, respects both ends and short lists, and persists toggles", function()
 		local saved_path, saved_enabled = center.store_file, center.enabled
+		local root = vim.fn.tempname()
+		vim.fn.mkdir(root, "p")
 		center.store_file = vim.fn.tempname()
 		center.enabled = true
 		local code_win = vim.api.nvim_get_current_win()
 		local code_scrolloff = vim.wo[code_win].scrolloff
 		local ok, err = pcall(function()
-			vim.cmd("Neotree focus")
+			vim.cmd("Neotree focus dir=" .. vim.fn.fnameescape(root))
 			local state = require("neo-tree.sources.manager").get_state("filesystem")
 			local renderer = require("neo-tree.ui.renderer")
+			t.expect(vim.wait(3000, function()
+				return state.tree ~= nil and vim.wo[state.winid].scrolloff == 999
+			end)).toBe(true)
 			local nodes = {}
 			local height = vim.api.nvim_win_get_height(state.winid)
 			for i = 1, height * 4 do
@@ -55,6 +60,7 @@ t.describe("Neo-tree cursor centering", function()
 			t.expect(vim.wo[code_win].scrolloff).toBe(code_scrolloff)
 		end)
 		vim.fn.delete(center.store_file)
+		vim.fn.delete(root, "rf")
 		center.store_file, center.enabled = saved_path, saved_enabled
 		vim.cmd("Neotree close")
 		assert(ok, err)

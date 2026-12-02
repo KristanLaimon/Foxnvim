@@ -621,23 +621,33 @@ function M.build_panel_content(info, width)
 	section_lines[2] = add(string.format(" 2 Staged (%d)", #info.staged))
 	add_hl(section_lines[2] - 1, 0, -1, "FoxGitSectionStaged")
 
-	for _, file in ipairs(info.staged) do
-		add_file("✓", file, "staged", "FoxGitFileStaged")
+	local pending = #info.unstaged + #info.untracked
+	local staged_limit = math.min(#info.staged, math.max(100, 200 - pending))
+	local pending_limit = 200 - staged_limit
+	for i = 1, staged_limit do
+		add_file("✓", info.staged[i], "staged", "FoxGitFileStaged")
+	end
+	if #info.staged > staged_limit then
+		add(string.format("   ... %d more staged files", #info.staged - staged_limit))
 	end
 	if #info.staged == 0 then
 		add("   (no files staged)")
 	end
 	separator("─")
 
-	local pending = #info.unstaged + #info.untracked
 	section_lines[3] = add(string.format(" 3 Changes (%d)", pending))
 	add_hl(section_lines[3] - 1, 0, -1, "FoxGitSectionUnstaged")
 
-	for _, file in ipairs(info.unstaged) do
-		add_file("M", file, "unstaged", "FoxGitFileModified")
+	local shown_unstaged = math.min(#info.unstaged, pending_limit)
+	for i = 1, shown_unstaged do
+		add_file("M", info.unstaged[i], "unstaged", "FoxGitFileModified")
 	end
-	for _, file in ipairs(info.untracked) do
-		add_file("?", file, "untracked", "FoxGitFileUntracked")
+	local shown_untracked = math.min(#info.untracked, pending_limit - shown_unstaged)
+	for i = 1, shown_untracked do
+		add_file("?", info.untracked[i], "untracked", "FoxGitFileUntracked")
+	end
+	if pending > shown_unstaged + shown_untracked then
+		add(string.format("   ... %d more changed files", pending - shown_unstaged - shown_untracked))
 	end
 	if pending == 0 then
 		add("   (working tree clean)")

@@ -92,7 +92,9 @@ t.describe("native pairs through real insert mappings and Blink", function()
 		end
 		local ok, err = xpcall(function()
 			call("nvim_ui_attach", 100, 35, { rgb = true })
-			lua([[vim.cmd.enew(); vim.bo.filetype='lua']])
+			lua(
+				[[require('fox.core.plain_editing').enabled = false; vim.cmd.stopinsert(); vim.cmd.enew(); vim.bo.filetype='lua']]
+			)
 			call("nvim_input", "i(")
 			t.expect(vim.wait(3000, function()
 				return lua([[return vim.api.nvim_get_current_line() == '()']])

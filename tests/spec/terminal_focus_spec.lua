@@ -119,7 +119,34 @@ t.describe("terminal return focus", function()
 		vim.api.nvim_set_current_win(original)
 		assert(ok, err)
 	end)
-	t.it("updates the floating title when the terminal sends a title sequence", function()
+	t.it("updates the floating title when the terminal emulator receives a title sequence", function()
+		terminal.setup()
+		local original = vim.api.nvim_get_current_win()
+		local buf = vim.api.nvim_create_buf(false, true)
+		local win = vim.api.nvim_open_win(
+			buf,
+			true,
+			{ relative = "editor", row = 1, col = 1, width = 40, height = 5, border = "single" }
+		)
+		local ok, err = pcall(function()
+			local channel = vim.api.nvim_open_term(buf, {})
+			vim.b[buf].fox_is_multi_term, vim.b[buf].fox_term_num = true, 9
+			vim.api.nvim_chan_send(channel, "\27]0;Live agent\7")
+			t.expect(vim.wait(2000, function()
+				return vim.inspect(vim.api.nvim_win_get_config(win).title):find("Live agent", 1, true) ~= nil
+			end, 10)).toBe(true)
+		end)
+		if vim.api.nvim_win_is_valid(win) then
+			vim.api.nvim_win_close(win, true)
+		end
+		if vim.api.nvim_buf_is_valid(buf) then
+			vim.api.nvim_buf_delete(buf, { force = true })
+		end
+		vim.api.nvim_set_current_win(original)
+		assert(ok, err)
+	end)
+	-- Windows ConPTY handles OSC 0 itself instead of forwarding it to Neovim.
+	t.it.os("linux", "updates the floating title when a shell sends a title sequence", function()
 		terminal.setup()
 		local original = vim.api.nvim_get_current_win()
 		local buf = vim.api.nvim_create_buf(false, true)

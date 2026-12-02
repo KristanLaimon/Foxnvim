@@ -21,6 +21,9 @@ t.describe("WakaTime CLI installation", function()
 			table.insert(notifications, message)
 		end
 		vim.system = function(args, opts, done)
+			if type(args[2]) ~= "string" or not args[2]:find("install_wakatime.py", 1, true) then
+				return saved_system(args, opts, done)
+			end
 			calls = calls + 1
 			t.expect(args[2]:find("install_wakatime.py", 1, true) ~= nil).toBe(true)
 			t.expect(args[3]:find(".wakatime/wakatime-cli", 1, true) ~= nil).toBe(true)

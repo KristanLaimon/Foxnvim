@@ -59,6 +59,58 @@ describe("plugins.fox.git.git_center", function()
 		expect(type(git_center.settings.keys.open_tab)).toBe("table")
 	end)
 
+	it("checks other Git tools without loading them", function()
+		local names = {
+			"plugins.fox.git.log_diff",
+			"plugins.fox.git.diff_mode",
+			"plugins.fox.git.conflict_resolver",
+		}
+		local saved = {}
+		for _, name in ipairs(names) do
+			saved[name], package.loaded[name] = package.loaded[name], nil
+		end
+		local ok, err = pcall(function()
+			expect(git_center.is_any_git_tool_open()).toBeFalsy()
+			for _, name in ipairs(names) do
+				expect(package.loaded[name]).toBeNil()
+				package.loaded[name] = {
+					is_open = function()
+						return true
+					end,
+				}
+				expect(git_center.is_any_git_tool_open()).toBeTruthy()
+				package.loaded[name] = nil
+			end
+		end)
+		for _, name in ipairs(names) do
+			package.loaded[name] = saved[name]
+		end
+		assert(ok, err)
+	end)
+
+	it("limits displayed files while retaining section totals", function()
+		local render = require("plugins.fox.git.git_center.render")
+		local info =
+			{ branch = "main", added = 0, deleted = 0, staged = {}, unstaged = {}, untracked = {}, stash_list = {} }
+		for i = 1, 250 do
+			table.insert(info.staged, "staged" .. i)
+			table.insert(info.untracked, "untracked" .. i)
+		end
+		local lines, line_map = render.build_panel_content(info, 80)
+		local count = 0
+		for _, item in pairs(line_map) do
+			if item.file then
+				count = count + 1
+			end
+		end
+		expect(count).toBe(200)
+		local text = table.concat(lines, "\n")
+		expect(text).toContain("Staged (250)")
+		expect(text).toContain("Changes (250)")
+		expect(text).toContain("150 more staged files")
+		expect(text).toContain("150 more changed files")
+	end)
+
 	it("renders the selected file before unhiding the compact preview", function()
 		local queries = require("plugins.fox.git.git_center.queries")
 		local config = require("plugins.fox.git.git_center.config")

@@ -44,18 +44,18 @@ function M.is_any_git_tool_open()
 		return true
 	end
 
-	local ok_ld, ld = pcall(require, "plugins.fox.git.log_diff")
-	if ok_ld and ld.is_open and ld.is_open() then
+	local ld = package.loaded["plugins.fox.git.log_diff"]
+	if ld and ld.is_open and ld.is_open() then
 		return true
 	end
 
-	local ok_dm, dm = pcall(require, "plugins.fox.git.diff_mode")
-	if ok_dm and dm.is_open and dm.is_open() then
+	local dm = package.loaded["plugins.fox.git.diff_mode"]
+	if dm and dm.is_open and dm.is_open() then
 		return true
 	end
 
-	local ok_cr, cr = pcall(require, "plugins.fox.git.conflict_resolver")
-	if ok_cr and cr.is_open and cr.is_open() then
+	local cr = package.loaded["plugins.fox.git.conflict_resolver"]
+	if cr and cr.is_open and cr.is_open() then
 		return true
 	end
 

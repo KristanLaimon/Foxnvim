@@ -270,6 +270,9 @@ t.describe("native buffer tab bar", function()
 			closed, force = buf, value
 		end
 		tabs.click(preview, 1, "m")
+		t.expect(closed).toBe(nil)
+		tabs.set_pin(preview, false)
+		tabs.click(preview, 1, "m")
 		t.expect(closed).toBe(file)
 		t.expect(force).toBe(false)
 	end)

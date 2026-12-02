@@ -19,6 +19,10 @@ FoxVim provides a complete development environment for **PHP** and **Laravel** a
 
 The local Laravel index supplies routes, views, components, Livewire, config, environment, translation and Inertia references through Blink and buffer-local `gf`. Indexes are scoped to the nearest `artisan` project, expire after five seconds, and clear on writes or `:BladeNavClearCache`. PHP Artisan is queried asynchronously for runtime routes and registered aliases when available; static references work without PHP or a parser. Value annotations are opt-in with `:BladeNavToggleShowValues`.
 
+In PHP files, `Shift+K` opens the bundled offline reference for language constructs, built-in type names, and magic constants. Each entry has a PHP example and usage notes with version requirements and common pitfalls where applicable. The reference works without PHP, Intelephense, or an internet connection. Other symbols use the language server's hover.
+
+Intelephense indexes Pest functions and classes from the project's Composer `vendor` directory. Open the Composer project as the workspace and install its dependencies to enable completion and hover.
+
 ## php.ini completion
 
 Blink completes directive names in `php.ini`, `php.ini-development`, `php.ini-production`, and SAPI-specific files such as `php-cli.ini`. The default schema is [PHP 8.5.12](../../config/schemas/php/8.5.12.json), based on the PHP manual, the release's bundled templates, and the directives registered by the installed build and its extensions.
