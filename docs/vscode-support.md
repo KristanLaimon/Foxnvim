@@ -29,7 +29,7 @@ Automatically loaded and applied to Neovim options and LSP configurations upon o
 ### 2. 🚀 `.vscode/launch.json` (Launch & Debug Profiles)
 FoxVim automatically reads `.vscode/launch.json` alongside `.foxnvim/launch.json`.
 
-* **Smart Launch (`<C-S-s>`)** & **Launch Profiles Menu (`<C-S-q>`)**: Any debug or run configuration defined in `.vscode/launch.json` automatically shows up in FoxVim's launch launcher tagged with `⚡ [VSCode]`.
+* **Smart Launch (`<C-S-s>`)** & **Launch Profiles Menu (`<F3>`)**: Any debug or run configuration defined in `.vscode/launch.json` automatically shows up in FoxVim's launch launcher tagged with `⚡ [VSCode]`.
 * **DAP Integration (`<F5>`)**: Automatically wired to `nvim-dap` for breakpoints and live debugging.
 
 ---

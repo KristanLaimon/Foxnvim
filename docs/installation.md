@@ -122,7 +122,7 @@ FoxVim writes per-project configuration files under `.foxnvim/` at the root of y
 | File | Feature / Module | Description |
 |---|---|---|
 | `.foxnvim/tasks.json` | [Task Runner](tasks.md) | Project build tasks, custom commands, and chains. |
-| `.foxnvim/launch.json` | [Launch Profiles](launch-profiles.md) | Debugger and runner configurations (`<C-S-q>`). |
+| `.foxnvim/launch.json` | [Launch Profiles](launch-profiles.md) | Debugger and runner configurations (`<F3>`). |
 | `.foxnvim/breakpoints.json` | [Breakpoints](breakpoints.md) | Persistent DAP breakpoints across sessions. |
 | `.foxnvim/types.json` | [Type Injector](type-injector.md) | Custom Lua/TS type definitions and schemas. |
 

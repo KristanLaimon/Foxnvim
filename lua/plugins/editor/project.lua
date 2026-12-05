@@ -75,19 +75,14 @@ local settings = {
 	wsl_icon = { icon = "🐧", highlight = "Directory" },
 
 	--- Open the picker.
-	keys = { "<C-S-r>", "<C-S-R>", "<C-r>", "<C-R>", "<leader>fp" },
+	keys = {},
 }
 
 return {
 	name = "fox_recent_projects",
 	dir = require("fox.core.lazyspec").for_module(),
 	cmd = { "ProjectRoot", "RecentProjects" },
-	keys = {
-		{ "<C-S-r>", "<cmd>RecentProjects<CR>", mode = { "n", "i", "v", "t" }, desc = "Open Recent Projects UI" },
-		{ "<C-S-R>", "<cmd>RecentProjects<CR>", mode = { "n", "i", "v", "t" }, desc = "Open Recent Projects UI" },
-		{ "<C-r>", "<cmd>RecentProjects<CR>", mode = { "n", "i", "v", "t" }, desc = "Open Recent Projects UI" },
-		{ "<leader>fp", "<cmd>RecentProjects<CR>", mode = { "n", "i", "v", "t" }, desc = "Open Recent Projects UI" },
-	},
+	keys = {},
 	dependencies = {
 		"nvim-telescope/telescope.nvim",
 		"fox_icons",

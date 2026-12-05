@@ -1015,9 +1015,9 @@ function M.show_help()
 		"  r / <F5>        Refresh commit history & diffs from Git",
 		"  q / <Esc>       Close Dashboard & return to previous workspace",
 		"  In code panels (Normal mode):",
-		"  c / C           Add annotation / Copy whole session",
-		"  da / U          Delete annotation / Manage sessions",
-		"  q / r           Previous / Next annotation",
+		"  \\c / \\e         Add annotation / Copy whole session",
+		"  \\d / \\s         Delete annotation / Manage sessions",
+		"  \\[ / \\]         Previous / Next annotation",
 		" ──────────────────────────────────────────────────────────",
 		"  Press 'q', '<Esc>', '<CR>', or '<Space>' to dismiss",
 	}
@@ -1403,31 +1403,31 @@ function M.open(opts)
 	-- Review annotation keymaps on before_buf and after_buf
 	for _, buf in ipairs({ before_buf, after_buf }) do
 		local rb_opts = { buffer = buf, noremap = true, silent = true, nowait = true }
-		vim.keymap.set("n", "c", function()
+		vim.keymap.set("n", "\\c", function()
 			local line = vim.api.nvim_win_get_cursor(0)[1]
 			local fp = M.state.active_file or ""
 			review.add_annotation(fp, line, M.state.cwd)
 		end, rb_opts)
-		vim.keymap.set("n", "C", function()
+		vim.keymap.set("n", "\\e", function()
 			local commit = M.state.commits[M.state.active_commit_idx]
 			local extra = commit and "Commit: " .. commit.hash or nil
 			review.export_to_clipboard(M.state.cwd, extra)
 		end, rb_opts)
-		vim.keymap.set("n", "U", function()
+		vim.keymap.set("n", "\\s", function()
 			review.session_menu(M.state.cwd)
 		end, rb_opts)
-		vim.keymap.set("n", "da", function()
+		vim.keymap.set("n", "\\d", function()
 			local line = vim.api.nvim_win_get_cursor(0)[1]
 			local fp = M.state.active_file or ""
 			review.delete_annotation(fp, line, M.state.cwd)
 		end, rb_opts)
-		vim.keymap.set("n", "q", function()
+		vim.keymap.set("n", "\\[", function()
 			local fp = M.state.active_file or ""
-			review.jump_prev_annotation(fp)
+			review.jump_session_annotation(fp, M.state.cwd, -1)
 		end, rb_opts)
-		vim.keymap.set("n", "r", function()
+		vim.keymap.set("n", "\\]", function()
 			local fp = M.state.active_file or ""
-			review.jump_next_annotation(fp)
+			review.jump_session_annotation(fp, M.state.cwd, 1)
 		end, rb_opts)
 	end
 

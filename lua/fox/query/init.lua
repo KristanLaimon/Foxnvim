@@ -852,7 +852,7 @@ function M.refresh_view(state)
 			"2. Write SELECT SQL above; Ctrl+Space opens column/table completion in Insert mode.",
 			"3. Press Ctrl+Enter to run the statement at the cursor; results appear here.",
 			"Ctrl+Enter or F5 runs manually. Ctrl+Space or Ctrl+X Ctrl+O opens completion.",
-			"gV: Standard / Visual | gN: new query | F3: Editor / Query | F1: help",
+			"gV: Standard / Visual | gN: new query | Ctrl+Shift+Q: Editor / Query | F1: help",
 		})
 	end
 	vim.list_extend(result_lines, {
@@ -1060,6 +1060,7 @@ function M.hide(state)
 end
 
 function M.show(view)
+	require("fox.review_mode").disable()
 	local state = M.state()
 	if view and view ~= "standard" and view ~= "visual" then
 		notify("Choose standard or visual", vim.log.levels.ERROR)
@@ -2716,7 +2717,7 @@ function M.help()
 		height = height,
 		title = " FoxQuerier ",
 		lines = {
-			"F3: Editor / Query | Shift+F3 or gV: toggle diagram | gC: connections sidebar",
+			"Ctrl+Shift+Q: Editor / Query | Shift+F3 or gV: toggle diagram | gC: connections sidebar",
 			"Ctrl+Enter or F5: run (Normal / Insert); Ctrl+Space or Ctrl+X Ctrl+O: complete (Insert)",
 			"SQL Shift+K: column source/type, table inspector, or dialect function documentation",
 			"Ctrl+Shift+Enter: run in a 90% results popup; B: browse table in popup; q / Esc: close popup",

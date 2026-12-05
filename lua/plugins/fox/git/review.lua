@@ -908,6 +908,53 @@ function M.jump_prev_annotation(file_path)
 	end
 end
 
+--- Navigate all annotations in path and line order, wrapping across files.
+function M.jump_session_annotation(file_path, cwd, direction)
+	local entries = vim.deepcopy(M.annotations)
+	table.sort(entries, function(a, b)
+		return a.file == b.file and a.line < b.line or a.file < b.file
+	end)
+	if #entries == 0 then
+		vim.notify("No annotations in this session", vim.log.levels.INFO, { title = "Git Review" })
+		return
+	end
+	local line = vim.api.nvim_win_get_cursor(0)[1]
+	local target
+	if direction > 0 then
+		for _, ann in ipairs(entries) do
+			if not file_path or ann.file > file_path or (ann.file == file_path and ann.line > line) then
+				target = ann
+				break
+			end
+		end
+		target = target or entries[1]
+	else
+		for i = #entries, 1, -1 do
+			local ann = entries[i]
+			if not file_path or ann.file < file_path or (ann.file == file_path and ann.line < line) then
+				target = ann
+				break
+			end
+		end
+		target = target or entries[#entries]
+	end
+	local path = path_util.join(cwd, target.file)
+	if vim.fn.filereadable(path) ~= 1 then
+		vim.notify("Review file not found: " .. target.file, vim.log.levels.WARN, { title = "Git Review" })
+		return
+	end
+	if vim.bo.buftype ~= "" then
+		vim.cmd("tabnew")
+	end
+	local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(path))
+	if not ok then
+		vim.notify(tostring(err), vim.log.levels.ERROR, { title = "Git Review" })
+		return
+	end
+	vim.api.nvim_win_set_cursor(0, { math.min(target.line, vim.api.nvim_buf_line_count(0)), 0 })
+	vim.cmd("normal! zz")
+end
+
 -- ---------------------------------------------------------------------------
 -- Git file classification for export grouping
 -- ---------------------------------------------------------------------------

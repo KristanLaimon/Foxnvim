@@ -23,7 +23,7 @@ Forgot a shortcut? Press `<F1>` to open the interactive **Help Menu & Cheatsheet
 | `gS` | n, SQL buffers only | Toggle project SQL syntax checking (`:FoxQuerySyntaxCheck`), off by default |
 | `<F1>` / `:FoxHelp` / `:Cheatsheet` | n, i, v, t | Open Help Menu & Runtime Cheatsheet Manager |
 | `<F2>` | n | Rename symbol, file on disk, or Neo-tree item |
-| `<F3>` | n, i, v, t | Cycle Editor / Query directly |
+| `<C-S-q>` / `<C-S-r>` | n, i, v, t | Toggle Query / Review mode |
 | `<C-Enter>` / `<F5>` | n, i (Query SQL) | Run statement at cursor; execution is manual by default |
 | `<S-F3>` | n, i, v (Query) | Toggle half-width live diagram |
 | `<C-x><C-o>` | i (Query SQL) | Open database completion (alternative to Ctrl+Space) |
@@ -106,7 +106,7 @@ Each code split has its own file tabs. File search adds a tab to the active spli
 | `<A-b>` | n, i, v | Toggle breakpoint |
 | `<A-h>` / `<M-h>` / `<C-S-h>` | n, i, v | Enable ⇄ disable breakpoint under the cursor |
 | `<C-S-s>` | n, i, v | Run the default launch profile — or stop the running session |
-| `<C-S-q>` | n, i, v | Launch profile manager |
+| `<F3>` | n, i, v | Launch profile manager |
 | `<F5>` | n, i, v | Start / continue (raw DAP) |
 | `<F10>` / `<F11>` / `<F12>` | n, i, v | Step over / into / out |
 | `<C-S-x>` | n, i, v | Terminate the debugger and close the UI |

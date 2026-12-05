@@ -270,7 +270,7 @@ M.topic_catalog = {
 			{
 				name = "Launch Profiles Manager",
 				desc = "Picker for .foxnvim/launch.json and .vscode/launch.json profiles",
-				patterns = { "<C-S-Q>", "<C-S-q>", "<C-Q>" },
+				patterns = { "<F3>" },
 				cmd = ":LaunchProfiles",
 			},
 			{
@@ -348,7 +348,7 @@ M.topic_catalog = {
 			{
 				name = "Recent Projects UI",
 				desc = "Browse and reopen recently visited workspace folders",
-				patterns = { "<C-S-R>", "<C-S-r>", "<C-R>" },
+				patterns = {},
 				cmd = ":RecentProjects",
 			},
 		},

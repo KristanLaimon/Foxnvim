@@ -13,7 +13,7 @@ This is the layer *above* [Debug Adapters](debug-adapters.md): it builds a DAP c
 | Shortcut | Action |
 | :--- | :--- |
 | `<C-S-s>` | **Smart launch.** Runs the default profile — or stops the session if one is already running |
-| `<C-S-q>` | Open the profile manager (card picker) |
+| `<F3>` | Open the profile manager (card picker) |
 | `<F5>` | Plain DAP continue — resume from a breakpoint, or pick a raw debug configuration |
 
 ### Smart launch (`<C-S-s>`) decision tree
@@ -29,7 +29,7 @@ That is why `<C-S-s>` is both start and stop, and why resuming from a breakpoint
 
 ---
 
-## 🗂️ The manager (`<C-S-q>`)
+## 🗂️ The manager (`<F3>`)
 
 A Telescope card picker: default profile pinned first (⭐), each row showing mode, name, `runtime:entry_point`, args and pre-launch tasks, with a full preview pane.
 

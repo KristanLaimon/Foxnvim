@@ -4,18 +4,18 @@
 
 The **Git Control Center** (`<C-S-g>`) is a high-speed, interactive floating Git interface with live VSCode-style diff previews, branch status tracking, and one-key staging/commit/push operations.
 
-While Git Diff Mode is active, notifications appear in the upper left. They return to the upper right when review mode closes. Diff colors survive theme changes.
+While Git Diff Mode is active, notifications appear in the upper left. They return to the upper right when Git Diff Mode closes. Diff colors survive theme changes.
 
 Review annotations appear as colored virtual rectangles below their source line,
 with a `[SUGGESTION]`, `[NOTE]`, or `[ISSUE]` title and line number. They stay out
 of the source file and persist in `.foxnvim/review/`. In code panels, Normal-mode
-keys are `c` to add, `C` to copy annotations, `da` to delete, `U` to manage sessions,
-and `q` / `r` for the previous / next annotation. These keys are listed beneath
+keys are `\c` to add, `\e` to copy annotations, `\d` to delete, `\s` to manage sessions,
+and `\[` / `\]` for the previous / next annotation across all session files. These keys are listed beneath
 the sidebar shortcuts; sidebar keys retain their own actions.
 
-`C` copies **every annotation in the active session across all files**, including
+`\e` copies **every annotation in the active session across all files**, including
 files that are not open. The export includes the session name and total count.
-`U` opens a centered menu showing the active session and annotation count. It
+`\s` opens a centered menu showing the active session and annotation count. It
 offers new/load sessions, clearing the current session, deleting one saved
 session, and deleting all saved sessions and annotations. Delete actions require
 confirmation. Deleting all sessions starts a fresh empty session; other project

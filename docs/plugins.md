@@ -17,7 +17,7 @@ See [Module Architecture](module-architecture.md) for how the custom ones are wi
 | **Workspaces Manager** | `workspaces.lua` | Harpoon + Telescope hybrid session manager. Saves buffers, tab layout and `cwd` per project into numbered slots; rename, overwrite, delete from a floating UI. | `<C-S-w>`, `<leader>ws`, `<leader>ww`, `<leader>wm`, `<leader>w1`..`9` |
 | **Command Palette** | `command_palette.lua` | VSCode-style fuzzy command list — Vim commands, simulated keypresses or Lua functions from one picker. Other modules register into it at runtime. | `<C-S-p>`, `:CommandPalette` |
 | **Git Control Center** | `git_center.lua` | Floating Git UI: stage/unstage, live diff, commit form (title/description/tag), restore, push. | `<C-S-g>`, `:GitCenter` |
-| **Launch Profiles** | `launch_profiles.lua` | Per-project entry points with runtime, args, env, pre-launch tasks and a run/debug mode. Card picker + single-screen form editor. | `<C-S-s>`, `<C-S-q>` |
+| **Launch Profiles** | `launch_profiles.lua` | Per-project entry points with runtime, args, env, pre-launch tasks and a run/debug mode. Card picker + single-screen form editor. | `<C-S-s>`, `<F3>` |
 | **Dev Server Bridge** | `dev_server.lua` | Starts (or reuses) the project's Vite/Astro/SvelteKit/Next/Angular dev server and yields its URL to browser debug configs. | used by debug configs |
 | **Persistent Breakpoints** | `dap_breakpoints.lua` | Saves/restores breakpoints per project, adds disabled breakpoints (a concept nvim-dap doesn't have). | `<A-b>`, `<A-h>`, `:DapBreakpoints*` |
 | **Bun Debug Adapter** | `bun_dap.lua` | Sparse-checks-out Bun's own debug adapter and writes the stdio entry point the VSCode extension never shipped. | `:FoxBunDapInstall` |

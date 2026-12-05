@@ -75,7 +75,7 @@ If you have just installed or launched FoxVim for the first time, follow these s
 | Page | Contents |
 | :--- | :--- |
 | 🛠️ [**Task Runner**](tasks.md) | Auto-discovery build tasks, custom command chains & 4 background output slots (`<C-1..4>`) |
-| 🚀 [**Launch Profiles**](launch-profiles.md) | `.foxnvim/launch.json`, smart launch (`<C-S-s>`), profile manager (`<C-S-q>`) & dev-server bridge |
+| 🚀 [**Launch Profiles**](launch-profiles.md) | `.foxnvim/launch.json`, smart launch (`<C-S-s>`), profile manager (`<F3>`) & dev-server bridge |
 | 🐞 [**Debug Adapters (DAP)**](debug-adapters.md) | Full debugger guide, Bun adapter, repl completion & troubleshooting |
 | 🔴 [**Breakpoints**](breakpoints.md) | Session breakpoint persistence (`.foxnvim/breakpoints.json`), conditional breakpoints & logpoints |
 
@@ -140,7 +140,7 @@ If you have just installed or launched FoxVim for the first time, follow these s
 | `<C-S-f>` | **File Explorer** | Floating desktop & WSL file explorer and project picker |
 | `<C-S-w>` | **Workspaces & Sessions** | Manage per-project session slots and buffer states |
 | `<C-S-t>` | **Task Runner** | Auto-discovered build, test, and package manager tasks |
-| `<C-S-s>` / `<C-S-q>` | **Launch & Debug Profiles** | Run default profile / open launch profile manager |
+| `<C-S-s>` / `<F3>` | **Launch & Debug Profiles** | Run default profile / open launch profile manager |
 | `<C-S-d>` / `:FoxWiki` | **Wiki & Documentation** | Dual-pane offline documentation modal |
 | `?` / `<F1>` | **Context-Aware Help** | Display keyboard shortcuts for the focused panel |
 | `<C-;>` | **Toggle Active Terminal** | Toggle floating terminal buffer |

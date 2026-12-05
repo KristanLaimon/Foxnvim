@@ -282,7 +282,7 @@ Per-project build tasks and debugging launch profiles live in `.foxnvim/` inside
     ]
   }
   ```
-  Press `<C-S-q>` to open Launch Profiles Manager or `<C-S-s>` to start debugging.
+  Press `<F3>` to open Launch Profiles Manager or `<C-S-s>` to start debugging.
 
 ---
 

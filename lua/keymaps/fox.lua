@@ -4,7 +4,7 @@
 -- KEYS
 --   <C-S-t>       Task menu               <C-S-a>  Run default task
 --   <C-1>..<C-4>  Toggle task output 1-4  <F7>     Toggle last task output
---   <C-S-s>       Smart launch            <C-S-q>  Launch profiles manager
+--   <C-S-s>       Smart launch            <F3>     Launch profiles manager
 --   <C-S-x>/<A-s> Stage everything (git)
 --   <C-/>         Floating desktop explorer    <leader>fw  WSL explorer
 --   <C-,>         Run the current Lua script
@@ -47,7 +47,7 @@ M.settings = {
 		},
 		conflict_resolver = { "<leader>gm", "<leader>gM" },
 		smart_launch = { "<C-S-s>", "<C-S-S>" },
-		launch_profiles = { "<C-S-q>", "<C-S-Q>", "<C-Q>" },
+		launch_profiles = { "<F3>" },
 		task_menu = { "<C-S-t>", "<C-S-T>" },
 		task_menu_leader = nil,
 		run_default_task = { "<C-S-a>", "<C-S-A>", "<C-A>" },
@@ -141,6 +141,14 @@ map_all_modes(M.settings.keys.smart_launch, function()
 	require("plugins.fox.dev.launch_profiles").handle_smart_launch()
 end, "Smart Launch / Profile Debug UI")
 
+vim.api.nvim_create_user_command("FoxReviewToggle", function()
+	require("fox.review_mode").toggle()
+end, { desc = "Toggle Review mode" })
+
+map_all_modes({ "<C-S-r>" }, function()
+	vim.cmd("FoxReviewToggle")
+end, "Toggle Review mode")
+
 map_all_modes(M.settings.keys.launch_profiles, function()
 	require("plugins.fox.dev.launch_profiles").open_management_menu()
 end, "Open Launch Profiles Management UI")
@@ -190,14 +198,6 @@ if M.settings.keys.wsl_explorer then
 		require("plugins.fox.tools.file_explorer").open_wsl_explorer()
 	end, opts("Open Floating WSL File Explorer"))
 end
-
-map_all_modes({ "<C-r>", "<C-R>", "<C-S-r>", "<C-S-R>", "<leader>fp" }, function()
-	if _G.OpenRecentProjects then
-		_G.OpenRecentProjects()
-	else
-		pcall(vim.cmd, "RecentProjects")
-	end
-end, "Open Recent Projects UI")
 
 -- ============================================================================
 -- LUA SCRIPTS

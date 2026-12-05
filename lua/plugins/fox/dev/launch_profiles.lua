@@ -8,7 +8,7 @@
 -- KEYBINDS (see M.settings.keys)
 --   <C-S-s>  Smart launch: stop a running debug session, else run the default
 --            profile, else open the management UI.
---   <C-S-q>  Management UI (run / edit / rename / delete / favorite).
+--   <F3>     Management UI (run / edit / rename / delete / favorite).
 --
 -- PROJECT FILE -- `.foxnvim/launch.json`
 --   {
@@ -98,7 +98,7 @@ M.settings = {
 		--- Smart launch, bound in normal, insert, visual and terminal mode.
 		smart_launch = is_mobile_lp and { "<C-S-s>", "<C-S-S>", "<C-S>", "<C-s>" } or { "<C-S-s>", "<C-S-S>" },
 		--- Open the management picker.
-		manage = { "<C-S-q>", "<C-S-Q>", "<C-Q>" },
+		manage = { "<F3>" },
 	},
 }
 
@@ -1132,11 +1132,10 @@ return setmetatable({
 	keys = is_mobile_lp and {
 		{ "<C-S-s>", mode = { "n", "i" }, desc = "Open Launch Profiles" },
 		{ "<C-S>", mode = { "n", "i" }, desc = "Open Launch Profiles (Mobile)" },
-		{ "<C-S-q>", mode = { "n", "i" }, desc = "Quick Launch Default Profile" },
-		{ "<C-Q>", mode = { "n", "i" }, desc = "Quick Launch Default Profile (Mobile)" },
+		{ "<F3>", mode = { "n", "i" }, desc = "Open Launch Profiles Manager" },
 	} or {
 		{ "<C-S-s>", mode = { "n", "i" }, desc = "Open Launch Profiles" },
-		{ "<C-S-q>", mode = { "n", "i" }, desc = "Quick Launch Default Profile" },
+		{ "<F3>", mode = { "n", "i" }, desc = "Open Launch Profiles Manager" },
 	},
 	config = M.setup,
 }, { __index = M })

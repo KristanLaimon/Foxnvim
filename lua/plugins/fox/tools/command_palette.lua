@@ -165,7 +165,8 @@ M.commands = {
 	-- { name = "🎬 Play Video in Kitty", cmd = "MediaPlay", category = "Files" },
 	{ name = "📂 Open Project Root in File Explorer", cmd = "OpenRootInExplorer", category = "Files" },
 	{ name = "Open File or Folder with OS Default App", cmd = "OpenWithSystemApp", category = "Files" },
-	{ name = "📁 Select Recent Project (Ctrl+Shift+R)", cmd = "RecentProjects", category = "Files" },
+	{ name = "📁 Select Recent Project", cmd = "RecentProjects", category = "Files" },
+	{ name = "Toggle Review Mode (Ctrl+Shift+R)", cmd = "FoxReviewToggle", category = "Git" },
 	{ name = "🐧 Browse WSL Files", cmd = "TelescopeFileBrowserWSL", category = "Files" },
 	{ name = "🔄 Check & Reload External File Changes (SmartCheck)", cmd = "SmartCheck", category = "Files" },
 	{ name = "📄 Apply File Template (Language Creation Templates)", cmd = "FoxFileTemplate", category = "Files" },
@@ -520,7 +521,7 @@ M.commands = {
 	{ name = "⚡ Run Default Project Task", cmd = "TaskRunDefault", category = "Tasks" },
 	{ name = "🛠️ Open Project Task Menu", cmd = "TaskMenu", category = "Tasks" },
 
-	{ name = "🚀 Open Launch Profiles Manager (<C-S-q>)", cmd = "LaunchProfiles", category = "Tasks" },
+	{ name = "🚀 Open Launch Profiles Manager (<F3>)", cmd = "LaunchProfiles", category = "Tasks" },
 
 	-- --------------------------------------------------------------------------
 	-- 📝 Markdown Preview

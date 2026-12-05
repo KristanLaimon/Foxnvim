@@ -135,9 +135,9 @@ A dual-pane modal mirroring the Wiki UI:
   - `📑 InTab` — Buffer tab hopping (`<A-h>` / `<A-l>`), pin tabs (`<C-p>`), buffer cleaner (`<C-w>`).
   - `🖥️ Terminal` — Multi-terminal drawer (`<C-;>`), terminal slots (`<A-1..9>`), resize keys.
   - `🛠️ Task Runner` — Tasks picker (`<C-S-t>`), default task (`<C-S-a>`), output drawers (`<C-1..4>`).
-  - `🚀 Launch & Debug` — Launch profiles (`<C-S-q>`), default runner (`<C-S-s>`), DAP debugging (`<F5>`).
+  - `🚀 Launch & Debug` — Launch profiles (`<F3>`), default runner (`<C-S-s>`), DAP debugging (`<F5>`).
   - `🗂️ Workspaces` — Workspaces UI (`<C-S-w>`), project session persistence.
-  - `🧰 Command Palette` — Fuzzy actions (`<C-S-p>`), recent projects (`<C-S-r>`), find files (`<C-S-f>`).
+  - `🧰 Command Palette` — Fuzzy actions (`<C-S-p>`), recent projects, find files (`<C-S-f>`).
   - `✂️ Editor & Navigation` — Save, clipboard bridge, undo/redo, comment toggling, and code folding.
 - **Right Panel (Live Runtime Shortcuts)**:
   - **Zero Hardcoded Keys**: Introspects Neovim's active runtime keymap registry on the fly.

@@ -40,8 +40,7 @@ return {
 	dir = require("fox.core.lazyspec").for_module(),
 	cmd = commands,
 	keys = {
-		{ "<F3>", "<Cmd>FoxModeToggle<CR>", mode = { "n", "i", "v", "t" }, desc = "Cycle Editor / Query" },
-		{ "<C-A-o>", "<Cmd>FoxModeToggle<CR>", mode = { "n", "i", "v", "t" }, desc = "Cycle Editor / Query" },
+		{ "<C-S-q>", "<Cmd>FoxModeToggle<CR>", mode = { "n", "i", "v", "t" }, desc = "Cycle Editor / Query" },
 	},
 	config = function()
 		local query = require("fox.query")
@@ -53,12 +52,14 @@ return {
 			query.open_split("rightbelow vsplit")
 		end, { desc = "Open a Query SQL tab in a split to the right" })
 		command("FoxModeToggle", function()
-			local state = query.state()
-			if state.mode == "query" and state.tab == vim.api.nvim_get_current_tabpage() then
-				query.hide()
-			else
-				query.show()
+			require("fox.review_mode").disable()
+			for _, state in pairs(query.states) do
+				if state.mode == "query" then
+					query.hide(state)
+					return
+				end
 			end
+			query.show()
 		end)
 		command("FoxMode", function(args)
 			local function choose(mode)
