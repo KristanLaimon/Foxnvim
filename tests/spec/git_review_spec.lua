@@ -440,6 +440,55 @@ describe("plugins.fox.git.review", function()
 	-- -----------------------------------------------------------------------
 
 	describe("export_to_clipboard", function()
+		afterEach(function()
+			if vim.bo.filetype == "foxreviewsessions" then
+				vim.api.nvim_win_close(0, true)
+			end
+		end)
+
+		it("offers a new session after export and preserves the previous session", function()
+			review.new_session(root)
+			review.annotations = { { file = "src/auth.rs", line = 1, type = "NOTE", text = "exported", timestamp = 1 } }
+			review.save_session(root)
+			local previous = review.active_session
+			review.export_to_clipboard(root)
+			local buf = vim.api.nvim_get_current_buf()
+			local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+			expect(table.concat(lines, "\n"):find("What do you want to do now?", 1, true) ~= nil).toBe(true)
+			vim.api.nvim_win_set_cursor(0, { 6, 0 })
+			vim.fn.maparg("<CR>", "n", false, true).callback()
+			expect(review.active_session == previous).toBe(false)
+			expect(#review.annotations).toBe(0)
+			expect(review.load_session(previous, root)).toBe(true)
+			expect(review.annotations[1].text).toBe("exported")
+		end)
+
+		it("deletes the exported session only after confirmation", function()
+			review.new_session(root)
+			review.annotations = { { file = "src/auth.rs", line = 1, type = "NOTE", text = "exported", timestamp = 1 } }
+			review.save_session(root)
+			local previous = review.active_session
+			review.export_to_clipboard(root)
+			vim.api.nvim_win_set_cursor(0, { 7, 0 })
+			vim.fn.maparg("<CR>", "n", false, true).callback()
+			vim.api.nvim_win_set_cursor(0, { 2, 0 })
+			vim.fn.maparg("<CR>", "n", false, true).callback()
+			expect(review.active_session == previous).toBe(false)
+			expect(#review.annotations).toBe(0)
+			expect(review.load_session(previous, root)).toBe(false)
+		end)
+
+		it("keeps the current session when export is followed by cancel", function()
+			review.new_session(root)
+			review.annotations = { { file = "src/auth.rs", line = 1, type = "NOTE", text = "keep", timestamp = 1 } }
+			local previous = review.active_session
+			review.export_to_clipboard(root)
+			local selected = vim.api.nvim_get_current_line()
+			expect(selected:find("I'm ok, I want to keep the session", 1, true) ~= nil).toBe(true)
+			vim.fn.maparg("<CR>", "n", false, true).callback()
+			expect(review.active_session).toBe(previous)
+			expect(review.annotations[1].text).toBe("keep")
+		end)
 		it("exports annotations as formatted Markdown", function()
 			review.new_session(root)
 			review.annotations = {
@@ -575,6 +624,58 @@ describe("plugins.fox.git.review", function()
 			review.edit_nearest_annotation("target", 10, root)
 			review.open_inline_annotation_input = original
 			expect(selected.line).toBe(8)
+		end)
+
+		it("persists and renders edits when entering the file reloads the session", function()
+			local original_buf = vim.api.nvim_get_current_buf()
+			local file = path.join(root, "review-edit.txt")
+			vim.fn.writefile({ "line" }, file)
+			vim.cmd.edit(vim.fn.fnameescape(file))
+			local source_buf = vim.api.nvim_get_current_buf()
+			review.new_session(root)
+			review.annotations = { { file = "review-edit.txt", line = 1, type = "NOTE", text = "before", timestamp = 1 } }
+			review.save_session(root)
+			review.render_annotations(source_buf, "review-edit.txt")
+			local autocmd = vim.api.nvim_create_autocmd("BufEnter", {
+				buffer = source_buf,
+				callback = function()
+					review.ensure_session(root)
+				end,
+			})
+
+			review.edit_nearest_annotation("review-edit.txt", 1, root)
+			vim.api.nvim_buf_set_lines(0, 0, -1, false, { "after" })
+			vim.cmd.write()
+			local marks = vim.api.nvim_buf_get_extmarks(source_buf, review.namespace, 0, -1, { details = true })
+			local rendered = vim.inspect(marks[1][4].virt_lines)
+			review.ensure_session(root)
+			local saved = review.annotations[1].text
+
+			vim.api.nvim_del_autocmd(autocmd)
+			vim.api.nvim_set_current_buf(original_buf)
+			vim.api.nvim_buf_delete(source_buf, { force = true })
+			expect(saved).toBe("after")
+			expect(rendered:find("after", 1, true) ~= nil).toBe(true)
+		end)
+
+		it("copies a temporary quick suggestion without saving it in the session", function()
+			review.new_session(root)
+			review.annotations = { { file = "src/auth.rs", line = 1, type = "NOTE", text = "old comment", timestamp = 1 } }
+			review.save_session(root)
+			local session = review.active_session
+			review.quick_suggestion("src/auth.rs", 2, root)
+			vim.api.nvim_buf_set_lines(0, 0, -1, false, { "quick comment" })
+			vim.cmd.write()
+			local clipboard = vim.fn.getreg("+")
+			expect(clipboard:find("quick comment", 1, true) ~= nil).toBe(true)
+			expect(clipboard:find("old comment", 1, true)).toBe(nil)
+			expect(review.active_session).toBe(session)
+			expect(clipboard:find("[SUGGESTION]", 1, true) ~= nil).toBe(true)
+			expect(#review.annotations).toBe(1)
+			expect(review.load_session(session, root)).toBe(true)
+			expect(#review.annotations).toBe(1)
+			expect(review.annotations[1].text).toBe("old comment")
+			expect(vim.bo.filetype == "foxreviewsessions").toBe(false)
 		end)
 
 		it("provides open_inline_annotation_input function", function()

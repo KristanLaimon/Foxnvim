@@ -1,6 +1,6 @@
 local M = { active = false }
 local saved_maps, rendered_buffers = {}, {}
-local keys = { "\\c", "\\m", "\\d", "\\e", "\\s", "\\[", "\\]" }
+local keys = { "\\c", "\\q", "\\m", "\\d", "\\e", "\\s", "\\[", "\\]" }
 
 local function context()
 	local root = require("fox.core.project").root() or vim.fn.getcwd()
@@ -87,6 +87,11 @@ function M.toggle()
 		function(r, root, file)
 			if file then
 				r.add_annotation(file, vim.api.nvim_win_get_cursor(0)[1], root)
+			end
+		end,
+		function(r, root, file)
+			if file then
+				r.quick_suggestion(file, vim.api.nvim_win_get_cursor(0)[1], root)
 			end
 		end,
 		function(r, root, file)

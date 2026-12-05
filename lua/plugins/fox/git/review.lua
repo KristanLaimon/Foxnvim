@@ -306,13 +306,24 @@ function M.wipe_session(session_id, cwd)
 	return false
 end
 
-local function session_select(title, choices, callback)
-	local lines = {}
+local function session_select(title, choices, callback, after_export)
+	local lines = after_export
+			and {
+				"  REVIEW MODE  /  EXPORT COMPLETE",
+				"  +--------------------------------------+",
+				"  What do you want to do now?",
+				"",
+			}
+		or {}
+	local first_choice = #lines + 1
 	for _, choice in ipairs(choices) do
 		lines[#lines + 1] = "  " .. choice.label
 	end
 	lines[#lines + 1] = ""
-	lines[#lines + 1] = "  Enter: select   j/k: move   Esc: cancel"
+	if after_export then
+		lines[#lines + 1] = "  +--------------------------------------+"
+	end
+	lines[#lines + 1] = "  Enter: select   j/k: move   q/Esc: cancel"
 	local parent_z = vim.api.nvim_win_get_config(0).zindex or 0
 	local buf, win = require("fox.core.ui").float({
 		title = " " .. title .. " ",
@@ -327,9 +338,9 @@ local function session_select(title, choices, callback)
 	vim.wo[win].wrap = true
 	vim.wo[win].winblend = 0
 	vim.cmd("stopinsert")
-	vim.api.nvim_win_set_cursor(win, { 1, 0 })
+	vim.api.nvim_win_set_cursor(win, { first_choice, 0 })
 	local function select_choice()
-		local choice = choices[vim.api.nvim_win_get_cursor(win)[1]]
+		local choice = choices[vim.api.nvim_win_get_cursor(win)[1] - first_choice + 1]
 		if choice then
 			vim.api.nvim_win_close(win, true)
 			callback(choice)
@@ -441,6 +452,15 @@ function M.add_annotation(file_path, line_nr, cwd)
 	M.open_inline_annotation_input(file_path, line_nr, cwd)
 end
 
+--- Copies a temporary suggestion without changing the session.
+function M.quick_suggestion(file_path, line_nr, cwd)
+	M.open_inline_annotation_input(file_path, line_nr, cwd, nil, function(annotation)
+		if annotation then
+			M.export_to_clipboard(cwd, nil, { annotation })
+		end
+	end, true)
+end
+
 --- Edits the nearest annotation in the current file.
 function M.edit_nearest_annotation(file_path, line_nr, cwd)
 	local nearest
@@ -524,7 +544,7 @@ end
 --- @param file_path string Relative file path
 --- @param line_nr integer Line number (1-based)
 --- @param cwd string Working directory
-function M.open_inline_annotation_input(file_path, line_nr, cwd, existing)
+function M.open_inline_annotation_input(file_path, line_nr, cwd, existing, on_save, suggestion_only)
 	-- Ensure session exists
 	if not M.active_session then
 		M.ensure_session(cwd)
@@ -581,10 +601,11 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd, existing)
 		local ann_type = ANNOTATION_TYPES[current_type_idx]
 		vim.api.nvim_win_set_config(win, {
 			title = string.format(
-				" %s [%s] L%d (Tab/S-Tab:type Enter:save Ctrl-J:newline Esc:normal/cancel) ",
+				" %s [%s] L%d (Enter:save Ctrl-J:newline Esc:normal/cancel%s) ",
 				existing and "Edit" or "Add",
 				ann_type,
-				line_nr
+				line_nr,
+				suggestion_only and "" or " Tab/S-Tab:type"
 			),
 			title_pos = "left",
 		})
@@ -593,7 +614,7 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd, existing)
 
 	--- Cycles to the next annotation type and updates the buffer
 	local function cycle_type(forward)
-		if not vim.api.nvim_buf_is_valid(buf) then
+		if suggestion_only or not vim.api.nvim_buf_is_valid(buf) then
 			return
 		end
 		if forward then
@@ -636,6 +657,26 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd, existing)
 			text = table.concat(lines, "\n")
 		end
 
+		local should_save = ok and not text:match("^%s*$")
+		local quick_annotation
+		if should_save and suggestion_only then
+			quick_annotation = { file = file_path, line = line_nr, type = ann_type, text = text }
+		elseif should_save then
+			if existing then
+				existing.type = ann_type
+				existing.text = text
+			else
+				table.insert(M.annotations, {
+					file = file_path,
+					line = line_nr,
+					type = ann_type,
+					text = text,
+					timestamp = os.time(),
+				})
+			end
+			M.save_session(cwd)
+		end
+
 		-- Stop insert mode and close the float window
 		if vim.api.nvim_win_is_valid(win) then
 			vim.cmd("stopinsert")
@@ -651,31 +692,19 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd, existing)
 			pcall(vim.api.nvim_set_current_win, orig_win)
 		end
 
-		if not ok then
+		if not should_save then
 			return
 		end
-
-		if not text or text:match("^%s*$") then
-			return
-		end
-
-		if existing then
-			existing.type = ann_type
-			existing.text = text
-		else
-			table.insert(M.annotations, {
-				file = file_path,
-				line = line_nr,
-				type = ann_type,
-				text = text,
-				timestamp = os.time(),
-			})
-		end
-		M.save_session(cwd)
 
 		-- Re-render annotations on all open buffers that match this file
 		M.render_annotations_for_file(file_path)
+		if on_save then
+			on_save(quick_annotation or M.get_annotation(file_path, line_nr))
+		end
 
+		if suggestion_only then
+			return
+		end
 		vim.notify(
 			(existing and "Annotation edited: [" or "Annotation added: [")
 				.. ann_type
@@ -1047,8 +1076,9 @@ end
 --- Exports all annotations as structured Markdown to clipboard
 --- @param cwd string Working directory
 --- @param extra_header? string Optional extra header line (e.g. commit hash for log_diff)
-function M.export_to_clipboard(cwd, extra_header)
-	if #M.annotations == 0 then
+function M.export_to_clipboard(cwd, extra_header, selected_annotations)
+	local annotations = selected_annotations or M.annotations
+	if #annotations == 0 then
 		vim.notify("No annotations to export", vim.log.levels.WARN, { title = "Git Review" })
 		return
 	end
@@ -1060,7 +1090,7 @@ function M.export_to_clipboard(cwd, extra_header)
 	local staged = {}
 	local other = {}
 
-	for _, ann in ipairs(M.annotations) do
+	for _, ann in ipairs(annotations) do
 		local state = file_states[ann.file] or "other"
 		if state == "unstaged" or state == "both" then
 			table.insert(unstaged, ann)
@@ -1079,7 +1109,12 @@ function M.export_to_clipboard(cwd, extra_header)
 	local session_uuid = M.session_id or "no-id"
 
 	table.insert(lines, "## Session: " .. session_label .. " | " .. session_uuid)
-	table.insert(lines, "Annotations: " .. #M.annotations .. " (all files in this session)")
+	table.insert(
+		lines,
+		"Annotations: "
+			.. #annotations
+			.. (selected_annotations and " (quick suggestion)" or " (all files in this session)")
+	)
 	table.insert(lines, "")
 	table.insert(lines, "I reviewed your code and have the following comments. Please address them.")
 
@@ -1141,10 +1176,39 @@ function M.export_to_clipboard(cwd, extra_header)
 	vim.fn.setreg("*", markdown)
 
 	vim.notify(
-		"Copied all " .. #M.annotations .. " annotations from session: " .. session_label,
+		selected_annotations and "Quick suggestion copied to clipboard"
+			or ("Copied all " .. #annotations .. " annotations from session: " .. session_label),
 		vim.log.levels.INFO,
 		{ title = "Git Review" }
 	)
+	if selected_annotations then
+		return
+	end
+	session_select("Review export", {
+		{ label = "I'm ok, I want to keep the session" },
+		{ label = "Create new session", create = true },
+		{ label = "Delete session", delete = true },
+	}, function(choice)
+		if choice.create then
+			M.new_session(cwd)
+			refresh_session_buffers()
+		elseif choice.delete then
+			session_select("Delete exported session?", {
+				{ label = "Cancel" },
+				{ label = "Delete session", confirmed = true },
+			}, function(confirm)
+				if not confirm.confirmed then
+					return
+				end
+				if not M.wipe_session(M.active_session, cwd) then
+					vim.notify("Could not delete session", vim.log.levels.ERROR, { title = "Git Review" })
+					return
+				end
+				M.new_session(cwd)
+				refresh_session_buffers()
+			end)
+		end
+	end, true)
 end
 
 -- ---------------------------------------------------------------------------
