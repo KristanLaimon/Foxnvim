@@ -69,7 +69,11 @@ $Excluir = @("c", "v", "t")
 for ($i = 65; $i -le 90; $i++) {
     $letra = ([char]$i).ToString().ToLower()
     if ($letra -notin $Excluir) {
-        $Atajos += @{ Codigo = $i; Mod = "6u"; Tecla = "ctrl+shift+$letra" }
+        if ($letra -eq "q" -or $letra -eq "r") {
+            $Atajos += @{ Codigo = $i + 32; Mod = "6u"; Tecla = "ctrl+shift+$letra"; Id = "FoxVim.Mode.$letra" }
+        } else {
+            $Atajos += @{ Codigo = $i; Mod = "6u"; Tecla = "ctrl+shift+$letra" }
+        }
     }
 }
 
@@ -88,6 +92,12 @@ foreach ($SettingsPath in $SettingsPaths) {
         $codigo = $atajo.Codigo
         $mod = $atajo.Mod
         $escapedKey = [regex]::Escape($tecla)
+
+        if ($atajo.Id -like 'FoxVim.Mode.*') {
+            $oldCode = $codigo - 32
+            $oldAction = '(?s)\s*\{\s*"command"\s*:\s*\{\s*"action"\s*:\s*"sendInput"\s*,\s*"input"\s*:\s*"\\u001b\[' + $oldCode + ';6u"\s*\}\s*,\s*"keys"\s*:\s*"' + $escapedKey + '"\s*\}\s*,?'
+            $Content = [regex]::Replace($Content, $oldAction, '')
+        }
 
         # Current Windows Terminal stores shortcuts separately from actions.
         # Bind explicit actions there too; an old inline keys property can

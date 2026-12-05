@@ -36,10 +36,12 @@ block = previous_comment_block.replace('# <<< FOXVIM KITTY SHORTCUTS <<<', repla
 previous_replace_block = block
 # Permit spacing only, rather than unrestricted terminal remote control.
 block = block.replace('# <<< FOXVIM KITTY SHORTCUTS <<<', 'allow_remote_control password\nremote_control_password "" set-spacing\n# <<< FOXVIM KITTY SHORTCUTS <<<')
+previous_padding_block = block
+block = block.replace('map ctrl+shift+q no_op\n', 'map ctrl+shift+q no_op\nmap ctrl+shift+r no_op\n')
 if block in text:
     print('FoxVim Kitty shortcuts are already set up.')
 else:
-    updated = text.replace(previous_replace_block, '').replace(previous_comment_block, '').replace(previous_navigation_block, '').replace(previous_letters_block, '').replace(prefix_block, '').replace(previous_block, '').replace(old_block, '').replace(legacy, '')
+    updated = text.replace(previous_padding_block, '').replace(previous_replace_block, '').replace(previous_comment_block, '').replace(previous_navigation_block, '').replace(previous_letters_block, '').replace(prefix_block, '').replace(previous_block, '').replace(old_block, '').replace(legacy, '')
     if updated and not updated.endswith('\n'):
         updated += '\n'
     updated += block
@@ -49,7 +51,7 @@ else:
         shutil.copy2(config, backup)
         print(f'Backup: {backup}')
     config.write_text(updated)
-    print(f'Enabled Ctrl+Alt+R, Ctrl+apostrophe, Ctrl+Shift+apostrophe, Ctrl+Shift+Enter, Ctrl+Shift+P/A/Q/H/L and Ctrl+Shift+1..9 passthrough in {config}')
+    print(f'Enabled Ctrl+Alt+R, Ctrl+apostrophe, Ctrl+Shift+apostrophe, Ctrl+Shift+Enter, Ctrl+Shift+P/A/Q/R/H/L and Ctrl+Shift+1..9 passthrough in {config}')
     print('Enabled editor-only padding with spacing-only remote control.')
 PY
 

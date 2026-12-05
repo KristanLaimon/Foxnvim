@@ -141,8 +141,21 @@ end
 --- Notifies the shortcuts of the current context.
 function M.show_help()
 	local context = current_context()
+	local lines = {}
+	local review = package.loaded["fox.review_mode"]
+	if review and review.active then
+		vim.list_extend(lines, {
+			"Review Mode",
+			"\\c : Add annotation | \\d : Delete annotation",
+			"\\e : Export annotations | \\s : Review sessions",
+			"\\[ / \\] : Previous / next annotation",
+			"Ctrl + Shift + R : Toggle Review Mode",
+			"",
+		})
+	end
+	vim.list_extend(lines, context.lines)
 	vim.schedule(function()
-		vim.notify(table.concat(context.lines, "\n"), vim.log.levels.INFO, { title = context.title })
+		vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO, { title = context.title })
 	end)
 end
 

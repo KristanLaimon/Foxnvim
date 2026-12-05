@@ -82,7 +82,7 @@ keymap = config.keyboard_modes[''].keymap
 selected = mappings.matching_key_actions(keymap[parse_shortcut('ctrl+shift+p')])
 assert selected, 'Missing Ctrl+Shift+P mapping'
 assert all(not item.is_sequence and not item.definition for item in selected) == %s, selected
-for key in ('a', 'q', 'h', 'l'):
+for key in ('a', 'q', 'r', 'h', 'l'):
     actions = mappings.matching_key_actions(keymap.get(parse_shortcut('ctrl+shift+' + key), []))
     if %s:
         assert actions and all(not item.is_sequence and not item.definition for item in actions), (key, actions)

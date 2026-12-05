@@ -118,9 +118,9 @@ map ctrl+shift+p send_text all \x1b[80;6u
 map ctrl+shift+w send_text all \x1b[87;6u
 map ctrl+shift+g send_text all \x1b[71;6u
 map ctrl+shift+f send_text all \x1b[70;6u
-map ctrl+shift+r send_text all \x1b[82;6u
+map ctrl+shift+r send_text all \x1b[114;6u
 map ctrl+shift+t send_text all \x1b[84;6u
-map ctrl+shift+q send_text all \x1b[81;6u
+map ctrl+shift+q send_text all \x1b[113;6u
 map ctrl+shift+s send_text all \x1b[83;6u
 
 # Let Neovim receive these through Kitty's negotiated keyboard protocol.
@@ -201,9 +201,9 @@ local function apply_fox_keys(config)
   bind_csi('w', 'CTRL|SHIFT', '\x1b[87;6u')
   bind_csi('g', 'CTRL|SHIFT', '\x1b[71;6u')
   bind_csi('f', 'CTRL|SHIFT', '\x1b[70;6u')
-  bind_csi('r', 'CTRL|SHIFT', '\x1b[82;6u')
+  bind_csi('r', 'CTRL|SHIFT', '\x1b[114;6u')
   bind_csi('t', 'CTRL|SHIFT', '\x1b[84;6u')
-  bind_csi('q', 'CTRL|SHIFT', '\x1b[81;6u')
+  bind_csi('q', 'CTRL|SHIFT', '\x1b[113;6u')
   bind_csi('s', 'CTRL|SHIFT', '\x1b[83;6u')
   bind_csi(';', 'CTRL', '\x1b[59;5u')
 end
@@ -296,6 +296,16 @@ chars = "\u001b[87;6u"
 key = "G"
 mods = "Control|Shift"
 chars = "\u001b[71;6u"
+
+[[keyboard.bindings]]
+key = "Q"
+mods = "Control|Shift"
+chars = "\u001b[113;6u"
+
+[[keyboard.bindings]]
+key = "R"
+mods = "Control|Shift"
+chars = "\u001b[114;6u"
 
 [[keyboard.bindings]]
 key = "Semicolon"

@@ -28,6 +28,8 @@ $OriginalContent = $Content
 # Recreamos la misma lista para saber qué buscar y destruir
 $Atajos = @(
     @{ Codigo = 114; Mod = "7u"; Tecla = "ctrl+alt+r"; Id = "FoxVim.ProjectReplace" }
+    @{ Codigo = 113; Mod = "6u"; Tecla = "ctrl+shift+q"; Id = "FoxVim.Mode.q" }
+    @{ Codigo = 114; Mod = "6u"; Tecla = "ctrl+shift+r"; Id = "FoxVim.Mode.r" }
     @{ Codigo = 111; Mod = "7u"; Tecla = "ctrl+alt+o" }
     @{ Codigo = 13; Mod = "5u"; Tecla = "ctrl+enter" }
     @{ Codigo = 32; Mod = "5u"; Tecla = "ctrl+space" }

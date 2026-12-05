@@ -105,6 +105,7 @@ function M.toggle()
 	end
 	M.render()
 	vim.cmd("redrawstatus")
+	vim.notify("Review mode enabled. Press F1 for shortcuts.", vim.log.levels.INFO, { title = "Review Mode" })
 end
 
 vim.api.nvim_create_autocmd({ "BufEnter", "BufFilePost" }, {

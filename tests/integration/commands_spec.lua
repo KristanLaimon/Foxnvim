@@ -127,8 +127,16 @@ end)
 
 describe("keymaps", function()
 	it("binds the FOX panels", function()
-		for _, key in ipairs({ "<C-S-g>", "<C-S-t>", "<C-S-w>", "<C-S-p>", "<C-/>", "<C-S-s>", "<C-S-q>" }) do
+		for _, key in ipairs({ "<C-S-g>", "<C-S-t>", "<C-S-w>", "<C-S-p>", "<C-/>", "<C-S-s>", "<C-S-q>", "<C-S-r>" }) do
 			expect({ key, has_keymap(key, { "n", "i", "v", "t" }) }).toEqual({ key, true })
+		end
+	end)
+
+	it("binds Query and Review in every editor mode", function()
+		for _, key in ipairs({ "<C-S-q>", "<C-S-r>" }) do
+			for _, mode in ipairs({ "n", "i", "v", "t" }) do
+				expect({ key, mode, has_keymap(key, { mode }) }).toEqual({ key, mode, true })
+			end
 		end
 	end)
 

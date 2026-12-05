@@ -10,9 +10,10 @@ import shutil
 import subprocess
 import tempfile
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "config/scripts"
 SEQUENCE = "\x1b[114;7u"
+BASH = shutil.which("sh") if os.name == "nt" else shutil.which("bash")
 
 
 def load_settings(path):
@@ -32,9 +33,15 @@ def windows_setup(modern):
             settings["keybindings"] = [
                 {"keys": "ctrl+alt+r", "id": "User.Old"},
                 {"keys": "ctrl+shift+c", "id": "User.Keep"},
+                {"keys": "ctrl+shift+q", "id": "User.OldQuery"},
+                {"keys": "ctrl+shift+r", "id": "User.OldReview"},
             ]
         else:
             settings["actions"].append({"command": "paste", "keys": "ctrl+alt+r"})
+        settings["actions"].extend([
+            {"command": {"action": "sendInput", "input": "\x1b[81;6u"}, "keys": "ctrl+shift+q"},
+            {"command": {"action": "sendInput", "input": "\x1b[82;6u"}, "keys": "ctrl+shift+r"},
+        ])
         path.write_text(json.dumps(settings, indent=4), encoding="utf-8")
         environment = dict(os.environ, LOCALAPPDATA=temporary)
 
@@ -58,12 +65,25 @@ def windows_setup(modern):
                 actions = [item for item in current["actions"] if item.get("keys") == "ctrl+alt+r"]
             assert len(actions) == 1, actions
             assert actions[0]["command"] == {"action": "sendInput", "input": SEQUENCE}, actions
+            for key, code in (("q", 113), ("r", 114)):
+                shortcut = "ctrl+shift+" + key
+                if modern:
+                    bindings = [item for item in current["keybindings"] if item.get("keys") == shortcut]
+                    assert bindings == [{"keys": shortcut, "id": "FoxVim.Mode." + key}], bindings
+                    actions = [item for item in current["actions"] if item.get("id") == "FoxVim.Mode." + key]
+                else:
+                    actions = [item for item in current["actions"] if item.get("keys") == shortcut]
+                assert len(actions) == 1 and actions[0]["command"] == {"action": "sendInput", "input": f"\x1b[{code};6u"}, actions
         assert list(path.parent.glob("settings.json.backup.*"))
         run("unsetup-powershell.ps1")
         current = load_settings(path)
         assert all(item.get("keys") != "ctrl+alt+r" for item in current.get("keybindings", []))
         assert all(item.get("id") != "FoxVim.ProjectReplace" for item in current["actions"])
         assert all(item.get("keys") != "ctrl+alt+r" for item in current["actions"])
+        for key in ("q", "r"):
+            assert all(item.get("keys") != "ctrl+shift+" + key for item in current.get("keybindings", []))
+            assert all(item.get("id") != "FoxVim.Mode." + key for item in current["actions"])
+            assert all(item.get("keys") != "ctrl+shift+" + key for item in current["actions"])
 
 
 def kitty_setup(include):
@@ -85,10 +105,15 @@ def kitty_setup(include):
             run("setup-kitty.sh")
             configured = target.read_text()
             assert configured.count("map ctrl+alt+r send_text all \\x1b[114;7u\n") == 1
+            assert configured.count("map ctrl+shift+q no_op\n") == 1
+            assert configured.count("map ctrl+shift+r no_op\n") == 1
+            run("setup-kitty.sh")
+            assert target.read_text() == configured
+            target.write_text(configured.replace("map ctrl+shift+r no_op\n", ""))
             run("setup-kitty.sh")
             assert target.read_text() == configured
             # Upgrade the last released block, which lacked project replacement.
-            target.write_text(configured.replace("map ctrl+alt+r send_text all \\x1b[114;7u\n", ""))
+            target.write_text(configured.replace("map ctrl+shift+r no_op\n", "").replace("map ctrl+alt+r send_text all \\x1b[114;7u\n", "").replace('allow_remote_control password\nremote_control_password "" set-spacing\n', ""))
             run("setup-kitty.sh")
             assert target.read_text() == configured
             run("unsetup-kitty.sh")
@@ -102,11 +127,39 @@ def kitty_setup(include):
                 os.environ["XDG_CONFIG_HOME"] = original
 
 
+def bash_setup(terminal):
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        environment = dict(os.environ, HOME=temporary, XDG_CONFIG_HOME=temporary)
+        paths = {
+            "kitty": root / "kitty/kitty.conf",
+            "alacritty": root / "alacritty/alacritty.toml",
+            "wezterm": root / ".wezterm.lua",
+        }
+        path = paths[terminal]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# User configuration\n")
+        for script in ("setup-bash.sh", "setup-bash.sh", "unsetup-bash.sh"):
+            result = subprocess.run([BASH, str(SCRIPTS / script), "--term=" + terminal], env=environment, capture_output=True, text=True)
+            assert result.returncode == 0, result.stdout + result.stderr
+            text = path.read_text()
+            if script == "setup-bash.sh":
+                if terminal == "kitty":
+                    assert "map ctrl+shift+q send_text all \\x1b[113;6u" in text
+                    assert "map ctrl+shift+r send_text all \\x1b[114;6u" in text
+                else:
+                    assert "[113;6u" in text and "[114;6u" in text
+            else:
+                assert text == "# User configuration\n", text
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--only-failure", action="store_true")
     args = parser.parse_args()
     checks = [("Kitty main config", lambda: kitty_setup(False)), ("Kitty include", lambda: kitty_setup(True))]
+    if BASH:
+        checks += [("Bash " + name, lambda name=name: bash_setup(name)) for name in ("kitty", "alacritty", "wezterm")]
     if shutil.which("powershell.exe"):
         checks += [("Windows Terminal legacy", lambda: windows_setup(False)), ("Windows Terminal modern", lambda: windows_setup(True))]
     failed = 0

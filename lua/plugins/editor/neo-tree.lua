@@ -154,6 +154,20 @@ _G.Neotree_Toggle = toggle_neotree
 
 local fix_group = vim.api.nvim_create_augroup("NeoTreeFixWidth", { clear = true })
 
+vim.api.nvim_create_autocmd({ "BufEnter", "FileType", "ModeChanged" }, {
+	group = fix_group,
+	callback = function()
+		if vim.bo.filetype ~= "neo-tree" then
+			return
+		end
+		vim.schedule(function()
+			if vim.bo.filetype == "neo-tree" and vim.api.nvim_get_mode().mode:sub(1, 1) == "i" then
+				vim.cmd.stopinsert()
+			end
+		end)
+	end,
+})
+
 vim.api.nvim_create_autocmd("FileType", {
 	pattern = "neo-tree",
 	group = fix_group,

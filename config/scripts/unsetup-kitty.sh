@@ -35,7 +35,9 @@ replace_map = 'map ctrl+alt+r send_text all \\x1b[114;7u\n'
 block = previous_comment_block.replace('# <<< FOXVIM KITTY SHORTCUTS <<<', replace_map + '# <<< FOXVIM KITTY SHORTCUTS <<<')
 previous_replace_block = block
 block = block.replace('# <<< FOXVIM KITTY SHORTCUTS <<<', 'allow_remote_control password\nremote_control_password "" set-spacing\n# <<< FOXVIM KITTY SHORTCUTS <<<')
-updated = text.replace(block, '').replace(previous_replace_block, '').replace(previous_comment_block, '').replace(previous_navigation_block, '').replace(previous_letters_block, '').replace(prefix_block, '').replace(previous_block, '').replace(old_block, '').replace(legacy, '')
+previous_padding_block = block
+block = block.replace('map ctrl+shift+q no_op\n', 'map ctrl+shift+q no_op\nmap ctrl+shift+r no_op\n')
+updated = text.replace(block, '').replace(previous_padding_block, '').replace(previous_replace_block, '').replace(previous_comment_block, '').replace(previous_navigation_block, '').replace(previous_letters_block, '').replace(prefix_block, '').replace(previous_block, '').replace(old_block, '').replace(legacy, '')
 if updated == text:
     print('No FoxVim Kitty shortcut overrides found.')
 else:

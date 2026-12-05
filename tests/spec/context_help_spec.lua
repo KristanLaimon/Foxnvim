@@ -85,4 +85,34 @@ describe("context_help.get_context", function()
 		expect(last.detect).toBeNil()
 		expect(last.name).toBe(help.settings.passthrough_context)
 	end)
+
+	it("adds review shortcuts to the existing help only while review mode is active", function()
+		open_buffer("lua", vim.fn.tempname() .. ".lua")
+		local saved_review, saved_notify = package.loaded["fox.review_mode"], vim.notify
+		local message
+		vim.notify = function(text)
+			message = text
+		end
+		local ok, err = pcall(function()
+			package.loaded["fox.review_mode"] = { active = true }
+			help.show_help()
+			expect(vim.wait(1000, function()
+				return message ~= nil
+			end)).toBe(true)
+			expect(message).toContain("Ctrl + K")
+			expect(message:find("Review Mode", 1, true)).toBe(1)
+			for _, key in ipairs({ "\\c", "\\d", "\\e", "\\s", "\\[", "\\]" }) do
+				expect(message).toContain(key)
+			end
+			message = nil
+			package.loaded["fox.review_mode"].active = false
+			help.show_help()
+			expect(vim.wait(1000, function()
+				return message ~= nil
+			end)).toBe(true)
+			expect(message:find("Review Mode", 1, true)).toBe(nil)
+		end)
+		package.loaded["fox.review_mode"], vim.notify = saved_review, saved_notify
+		assert(ok, err)
+	end)
 end)
