@@ -441,6 +441,28 @@ function M.add_annotation(file_path, line_nr, cwd)
 	M.open_inline_annotation_input(file_path, line_nr, cwd)
 end
 
+--- Edits the nearest annotation in the current file.
+function M.edit_nearest_annotation(file_path, line_nr, cwd)
+	local nearest
+	for _, ann in ipairs(M.annotations) do
+		if
+			ann.file == file_path
+			and (
+				not nearest
+				or math.abs(ann.line - line_nr) < math.abs(nearest.line - line_nr)
+				or (math.abs(ann.line - line_nr) == math.abs(nearest.line - line_nr) and ann.line < nearest.line)
+			)
+		then
+			nearest = ann
+		end
+	end
+	if not nearest then
+		vim.notify("No annotations in this file", vim.log.levels.WARN, { title = "Git Review" })
+		return
+	end
+	M.open_inline_annotation_input(file_path, nearest.line, cwd, nearest)
+end
+
 --- Deletes the annotation at the cursor position
 --- @param file_path string Relative file path
 --- @param line_nr integer Line number (1-based)
@@ -502,7 +524,7 @@ end
 --- @param file_path string Relative file path
 --- @param line_nr integer Line number (1-based)
 --- @param cwd string Working directory
-function M.open_inline_annotation_input(file_path, line_nr, cwd)
+function M.open_inline_annotation_input(file_path, line_nr, cwd, existing)
 	-- Ensure session exists
 	if not M.active_session then
 		M.ensure_session(cwd)
@@ -510,7 +532,7 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd)
 
 	-- Check if there's already an annotation at this line
 	for _, ann in ipairs(M.annotations) do
-		if ann.file == file_path and ann.line == line_nr then
+		if not existing and ann.file == file_path and ann.line == line_nr then
 			vim.notify(
 				"Annotation already exists at " .. file_path .. ":" .. line_nr,
 				vim.log.levels.WARN,
@@ -532,7 +554,12 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd)
 	vim.api.nvim_buf_set_name(buf, "Review Annotation Input")
 
 	-- State for the inline input
-	local current_type_idx = 1 -- Start with SUGGESTION
+	local current_type_idx = existing
+			and (vim.list_contains(ANNOTATION_TYPES, existing.type) and vim.fn.index(ANNOTATION_TYPES, existing.type) + 1)
+		or 1
+	if existing then
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(existing.text, "\n", { plain = true }))
+	end
 	local finished = false
 	local win = nil -- Forward declare for use in finish()
 
@@ -554,7 +581,8 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd)
 		local ann_type = ANNOTATION_TYPES[current_type_idx]
 		vim.api.nvim_win_set_config(win, {
 			title = string.format(
-				" Add [%s] L%d (Tab/S-Tab:type Enter:save Ctrl-J:newline Esc:normal/cancel) ",
+				" %s [%s] L%d (Tab/S-Tab:type Enter:save Ctrl-J:newline Esc:normal/cancel) ",
+				existing and "Edit" or "Add",
 				ann_type,
 				line_nr
 			),
@@ -631,22 +659,30 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd)
 			return
 		end
 
-		-- Add annotation
-		local annotation = {
-			file = file_path,
-			line = line_nr,
-			type = ann_type,
-			text = text,
-			timestamp = os.time(),
-		}
-		table.insert(M.annotations, annotation)
+		if existing then
+			existing.type = ann_type
+			existing.text = text
+		else
+			table.insert(M.annotations, {
+				file = file_path,
+				line = line_nr,
+				type = ann_type,
+				text = text,
+				timestamp = os.time(),
+			})
+		end
 		M.save_session(cwd)
 
 		-- Re-render annotations on all open buffers that match this file
 		M.render_annotations_for_file(file_path)
 
 		vim.notify(
-			"Annotation added: [" .. ann_type .. "] at " .. file_path .. ":" .. line_nr,
+			(existing and "Annotation edited: [" or "Annotation added: [")
+				.. ann_type
+				.. "] at "
+				.. file_path
+				.. ":"
+				.. line_nr,
 			vim.log.levels.INFO,
 			{ title = "Git Review" }
 		)

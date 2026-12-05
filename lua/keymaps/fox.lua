@@ -141,6 +141,10 @@ map_all_modes(M.settings.keys.smart_launch, function()
 	require("plugins.fox.dev.launch_profiles").handle_smart_launch()
 end, "Smart Launch / Profile Debug UI")
 
+vim.api.nvim_create_user_command("FoxReviewEditAnnotation", function()
+	require("fox.review_mode").edit_nearest()
+end, {})
+
 vim.api.nvim_create_user_command("FoxReviewToggle", function()
 	require("fox.review_mode").toggle()
 end, { desc = "Toggle Review mode" })

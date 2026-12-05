@@ -166,6 +166,7 @@ M.commands = {
 	{ name = "📂 Open Project Root in File Explorer", cmd = "OpenRootInExplorer", category = "Files" },
 	{ name = "Open File or Folder with OS Default App", cmd = "OpenWithSystemApp", category = "Files" },
 	{ name = "📁 Select Recent Project", cmd = "RecentProjects", category = "Files" },
+	{ name = "Review: Edit Nearest Annotation", cmd = "FoxReviewEditAnnotation", category = "Git" },
 	{ name = "Toggle Review Mode (Ctrl+Shift+R)", cmd = "FoxReviewToggle", category = "Git" },
 	{ name = "🐧 Browse WSL Files", cmd = "TelescopeFileBrowserWSL", category = "Files" },
 	{ name = "🔄 Check & Reload External File Changes (SmartCheck)", cmd = "SmartCheck", category = "Files" },

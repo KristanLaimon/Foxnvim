@@ -1,6 +1,6 @@
 local M = { active = false }
 local saved_maps, rendered_buffers = {}, {}
-local keys = { "\\c", "\\d", "\\e", "\\s", "\\[", "\\]" }
+local keys = { "\\c", "\\m", "\\d", "\\e", "\\s", "\\[", "\\]" }
 
 local function context()
 	local root = require("fox.core.project").root() or vim.fn.getcwd()
@@ -58,6 +58,17 @@ function M.render()
 	end
 end
 
+function M.edit_nearest()
+	if not M.active then
+		vim.notify("Enable Review Mode first", vim.log.levels.WARN, { title = "Review Mode" })
+		return
+	end
+	local root, file = context()
+	if file then
+		require("plugins.fox.git.review").edit_nearest_annotation(file, vim.api.nvim_win_get_cursor(0)[1], root)
+	end
+end
+
 function M.toggle()
 	if M.active then
 		M.disable()
@@ -76,6 +87,11 @@ function M.toggle()
 		function(r, root, file)
 			if file then
 				r.add_annotation(file, vim.api.nvim_win_get_cursor(0)[1], root)
+			end
+		end,
+		function(r, root, file)
+			if file then
+				r.edit_nearest_annotation(file, vim.api.nvim_win_get_cursor(0)[1], root)
 			end
 		end,
 		function(r, root, file)

@@ -146,7 +146,7 @@ function M.show_help()
 	if review and review.active then
 		vim.list_extend(lines, {
 			"Review Mode",
-			"\\c : Add annotation | \\d : Delete annotation",
+			"\\c : Add annotation | \\m : Edit nearest | \\d : Delete annotation",
 			"\\e : Export annotations | \\s : Review sessions",
 			"\\[ / \\] : Previous / next annotation",
 			"Ctrl + Shift + R : Toggle Review Mode",

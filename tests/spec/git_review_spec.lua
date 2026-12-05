@@ -561,6 +561,22 @@ describe("plugins.fox.git.review", function()
 	-- -----------------------------------------------------------------------
 
 	describe("inline annotation input", function()
+		it("selects the nearest annotation in the file, preferring the earlier line on a tie", function()
+			local original = review.open_inline_annotation_input
+			local selected
+			review.open_inline_annotation_input = function(_, _, _, annotation)
+				selected = annotation
+			end
+			review.annotations = {
+				{ file = "other", line = 10 },
+				{ file = "target", line = 12 },
+				{ file = "target", line = 8 },
+			}
+			review.edit_nearest_annotation("target", 10, root)
+			review.open_inline_annotation_input = original
+			expect(selected.line).toBe(8)
+		end)
+
 		it("provides open_inline_annotation_input function", function()
 			expect(type(review.open_inline_annotation_input)).toBe("function")
 		end)
