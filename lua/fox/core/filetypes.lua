@@ -2,6 +2,7 @@ local M = {}
 local markdown_guard_installed = false
 
 function M.setup()
+	vim.g.tex_flavor = vim.g.tex_flavor or "latex"
 	-- Neovim's Markdown ftplugin starts Treesitter before core parsers may be installed.
 	if not markdown_guard_installed then
 		local start = vim.treesitter.start

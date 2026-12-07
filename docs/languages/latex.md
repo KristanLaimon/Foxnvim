@@ -12,12 +12,21 @@ opening a `.tex` or `.bib` file does not install tools.
 | Formatter | `latexindent` | Conform formatting for `tex` and `plaintex`; BibTeX uses Texlab's LSP formatter |
 | Treesitter | `latex`, `bibtex` | Syntax highlighting and structure |
 
-In LaTeX files, type a backslash to see locally bundled command completions.
-Their documentation includes explanations and examples for document structure,
-formatting, references, figures, lists, and math. It works offline; the reference
-link in each entry is optional. These commands complement Texlab's completions,
-which include project-specific symbols and depend on the language server.
 | Indentation | Two spaces | Fallback for TeX/BibTeX buffers; respects EditorConfig |
+
+In LaTeX files, type a backslash for locally bundled command completions. Press
+`K` (Shift+K) on a supported command or environment name for offline help with
+arguments, options and examples. For example, use it on `figure` in
+`\begin{figure}[htbp]` to see the placement options.
+
+Press `K` on `\ref` for its syntax and the number saved in the last available
+compilation. On `\pageref`, the value is the page number. The editor reads the
+main document's `.aux` file beside the source, in an ancestor's `dist/`, or
+from Texlab's configured auxiliary directory. If it cannot find the number, it
+still shows the command help. For projects with several main files, identify
+the correct one in included files with `% !TeX root = ../main.tex`. Press `K`
+on a citation or reference key inside the braces for Texlab’s project-specific
+hover.
 
 Use `:FormatDocument` to format manually. The existing format-on-save behavior
 also applies once the tools are installed. Mason supplies standalone binaries

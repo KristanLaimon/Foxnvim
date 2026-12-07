@@ -64,7 +64,7 @@ return {
 				formatters = build_conform_formatters(),
 				format_on_save = function(buf)
 					local ft = vim.bo[buf].filetype
-					return { timeout_ms = (ft == "php" or ft == "blade") and 10000 or 1000 }
+					return { timeout_ms = (ft == "php" or ft == "blade" or ft == "tex" or ft == "plaintex") and 10000 or 1000 }
 				end,
 				default_format_opts = {
 					lsp_format = "fallback",

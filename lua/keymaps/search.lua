@@ -122,6 +122,11 @@ end
 -- MAPPINGS
 -- ============================================================================
 
+-- Make phrase searches cross line breaks; Ctrl-V Space inserts a literal space.
+vim.keymap.set("c", "<Space>", function()
+	return (vim.fn.getcmdtype() == "/" or vim.fn.getcmdtype() == "?") and [[\_s\+]] or " "
+end, { expr = true, desc = "Match whitespace across lines in searches" })
+
 --- Standard mapping options, with a description.
 local function opts(desc)
 	return { noremap = true, silent = true, desc = desc }

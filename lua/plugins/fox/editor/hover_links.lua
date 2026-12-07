@@ -357,6 +357,25 @@ function M.show_or_focus_hover()
 		return
 	end
 
+	if vim.bo.filetype == "tex" or vim.bo.filetype == "plaintex" then
+		local cursor = vim.api.nvim_win_get_cursor(current_win)
+		local docs = require("fox.langs.latex.completion").under_cursor(
+			vim.api.nvim_get_current_line(),
+			cursor[2],
+			vim.api.nvim_get_current_buf()
+		)
+		if docs then
+			local buf, win = vim.lsp.util.open_floating_preview(docs, "markdown", {
+				border = M.settings.border,
+				focusable = true,
+				focus_id = "fox_latex_command",
+				max_width = 80,
+			})
+			M.attach_hover_keymaps(buf, win)
+			return
+		end
+	end
+
 	if vim.bo.filetype == "blade" then
 		local cursor = vim.api.nvim_win_get_cursor(current_win)
 		local docs = require("fox.langs.php.blade_directives").under_cursor(vim.api.nvim_get_current_line(), cursor[2])
