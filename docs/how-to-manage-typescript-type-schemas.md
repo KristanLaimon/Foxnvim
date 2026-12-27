@@ -4,7 +4,7 @@
 
 This is the by-hand companion to [Type Injector](type-injector.md), for TypeScript/JavaScript. It covers the same ground as `<C-n>` (install from NPM) in the picker, plus the case the picker doesn't cover: dropping in real `.d.ts` files **without** the `npm` CLI, `node_modules`, or a `package.json` install step at all — just the type files themselves, fetched straight from the npm registry's tarball.
 
-A **schema** is a directory of `.d.ts` files under `config/schemas-langs/typescript_javascript/<name>/`. There is no registry to update — `scan_available_schemas()` reads the filesystem, so a directory that exists *is* an available schema. This repo ships two worked examples: `node/` (`@types/node`) and `bun/` (`bun-types`), both fetched this way.
+A **schema** is a directory of `.d.ts` files. There is no registry to update — `scan_available_schemas()` reads the filesystem, so a directory that exists in either schema root *is* an available schema. The examples below use `node/` (`@types/node`) and `bun/` (`bun-types`).
 
 ---
 
@@ -19,7 +19,7 @@ config/schemas-langs/typescript_javascript/<schema_name>/
 Two roots are searched (`M.get_schema_roots` in `lua/plugins/fox/type_injector.lua`):
 
 1. `stdpath("data")/schemas-langs/typescript_javascript/<schema_name>/` — where the picker's `<C-n>` NPM install lands; fine for personal, machine-local schemas.
-2. `stdpath("config")/config/schemas-langs/typescript_javascript/<schema_name>/` (this repo's `config/schemas-langs/typescript_javascript/`) — versioned with the rest of FoxVim; use this for anything you want to keep and share across machines.
+2. `stdpath("config")/config/schemas-langs/typescript_javascript/<schema_name>/` (this repo's `config/schemas-langs/typescript_javascript/`) — holds the bundled `browser` schema and any local schemas you copy in by hand. Git ignores local schema directories here.
 
 ### Step 2: Get real `.d.ts` files, no `npm install` required
 

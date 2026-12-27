@@ -40,7 +40,7 @@ The `love` Lua schema targets the released **LÖVE 11.5 API**. It covers all mod
 
 To refresh the schema after updating that catalog, extract its repository and run `lua config/scripts/generate_love_types.lua /path/to/love-api` from this repository root. The generator checks the catalog version before replacing `config/schemas-langs/lua/love/love_types.lua`.
 
-Adding one is just adding a directory — `scan_available_schemas()` reads the filesystem, there is no registry to update. See [Managing TypeScript Type Schemas](how-to-manage-typescript-type-schemas.md) for how `node/` and `bun/` were populated without running `npm install`.
+Adding one is just adding a directory — `scan_available_schemas()` reads the filesystem. Git ignores local TypeScript schema directories in the config tree, with an exception for the bundled `browser` schema. See [Managing TypeScript Type Schemas](how-to-manage-typescript-type-schemas.md) for how to populate `node/` and `bun/` without running `npm install`.
 
 ---
 

@@ -9,6 +9,11 @@ output_tests
 .junie
 
 .foxnvim/
+
+# Type Injector packages copied into the config schema store
+/config/schemas-langs/typescript_javascript/*/
+!/config/schemas-langs/typescript_javascript/browser/
+
 .commandcode/
 config/plans_notes_md/PROMPT.md
 config/plans_notes_md/PROMPT2.md
