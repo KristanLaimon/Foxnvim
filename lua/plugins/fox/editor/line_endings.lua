@@ -307,7 +307,12 @@ function M.setup()
 	vim.api.nvim_create_autocmd("BufReadPost", {
 		group = group,
 		callback = function(ev)
-			M.normalize_mixed_endings(ev.buf)
+			-- LSP refreshes its change-tracking snapshot after reload autocommands.
+			vim.schedule(function()
+				if vim.api.nvim_buf_is_loaded(ev.buf) then
+					M.normalize_mixed_endings(ev.buf)
+				end
+			end)
 		end,
 	})
 
