@@ -123,6 +123,9 @@ func (d *driver) metadata(ctx context.Context) (any, error) {
 			s := d.profile.Schema
 			if s == "" {
 				s = "public"
+				if d.profile.Engine == "sqlserver" {
+					s = "dbo"
+				}
 			}
 			schemas = []string{s}
 		}
@@ -148,7 +151,11 @@ func (d *driver) metadata(ctx context.Context) (any, error) {
 					t["columns"] = append(t["columns"].([]object), object{"name": r[1], "type": r[2], "nullable": text(r[3]) == "YES", "default": r[4]})
 				}
 			}
-			rs, e = query("SELECT tc.table_name,kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu USING(constraint_catalog,constraint_schema,constraint_name,table_schema,table_name) WHERE tc.table_schema=? AND tc.constraint_type='PRIMARY KEY'", schema)
+			pkQuery := "SELECT tc.table_name,kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu USING(constraint_catalog,constraint_schema,constraint_name,table_schema,table_name) WHERE tc.table_schema=? AND tc.constraint_type='PRIMARY KEY'"
+			if d.profile.Engine == "sqlserver" {
+				pkQuery = "SELECT tc.table_name,kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_catalog=kcu.constraint_catalog AND tc.constraint_schema=kcu.constraint_schema AND tc.constraint_name=kcu.constraint_name AND tc.table_schema=kcu.table_schema AND tc.table_name=kcu.table_name WHERE tc.table_schema=? AND tc.constraint_type='PRIMARY KEY'"
+			}
+			rs, e = query(pkQuery, schema)
 			if e != nil {
 				return nil, e
 			}
@@ -163,6 +170,14 @@ func (d *driver) metadata(ctx context.Context) (any, error) {
 			}
 			if d.profile.Engine == "mysql" {
 				rs, e = query("SELECT TABLE_NAME,CONSTRAINT_NAME,COLUMN_NAME,REFERENCED_TABLE_SCHEMA,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=? AND REFERENCED_TABLE_NAME IS NOT NULL ORDER BY TABLE_NAME,CONSTRAINT_NAME,ORDINAL_POSITION", schema)
+			} else if d.profile.Engine == "sqlserver" {
+				rs, e = query(`SELECT src.name, fk.name, sc.name, ts.name, tgt.name, tc.name
+FROM sys.foreign_keys fk JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id=fk.object_id
+JOIN sys.tables src ON src.object_id=fk.parent_object_id JOIN sys.schemas ss ON ss.schema_id=src.schema_id
+JOIN sys.columns sc ON sc.object_id=src.object_id AND sc.column_id=fkc.parent_column_id
+JOIN sys.tables tgt ON tgt.object_id=fk.referenced_object_id JOIN sys.schemas ts ON ts.schema_id=tgt.schema_id
+JOIN sys.columns tc ON tc.object_id=tgt.object_id AND tc.column_id=fkc.referenced_column_id
+WHERE ss.name=? ORDER BY src.name,fk.name,fkc.constraint_column_id`, schema)
 			} else {
 				// Joining information_schema key views can exceed the metadata timeout on PostgreSQL.
 				rs, e = query(`SELECT src.relname, con.conname, sa.attname, tn.nspname, tgt.relname, ta.attname
@@ -188,6 +203,8 @@ ORDER BY src.relname,con.conname,keys.position`, schema)
 			}
 			if d.profile.Engine == "mysql" {
 				rs, e = query("SELECT TABLE_NAME,INDEX_NAME,NON_UNIQUE,COLUMN_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=? ORDER BY TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX", schema)
+			} else if d.profile.Engine == "sqlserver" {
+				rs, e = query(`SELECT t.name,i.name,i.is_unique,c.name FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id JOIN sys.indexes i ON i.object_id=t.object_id JOIN sys.index_columns ic ON ic.object_id=i.object_id AND ic.index_id=i.index_id JOIN sys.columns c ON c.object_id=ic.object_id AND c.column_id=ic.column_id WHERE s.name=? AND i.name IS NOT NULL AND ic.key_ordinal>0 ORDER BY t.name,i.name,ic.key_ordinal`, schema)
 			} else {
 				rs, e = query("SELECT tablename,indexname,indexdef FROM pg_catalog.pg_indexes WHERE schemaname=?", schema)
 			}
@@ -197,8 +214,11 @@ ORDER BY src.relname,con.conname,keys.position`, schema)
 			for _, r := range rs {
 				if t := tables[schema+"."+text(r[0])]; t != nil {
 					i := object{"name": r[1]}
-					if d.profile.Engine == "mysql" {
-						i["unique"] = !yes(r[2])
+					if d.profile.Engine == "mysql" || d.profile.Engine == "sqlserver" {
+						i["unique"] = yes(r[2])
+						if d.profile.Engine == "mysql" {
+							i["unique"] = !yes(r[2])
+						}
 						i["column"] = r[3]
 					} else {
 						i["definition"] = r[2]

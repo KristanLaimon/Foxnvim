@@ -79,6 +79,39 @@ t.describe("SQL dialect tooling", function()
 		end
 	end)
 
+	t.it("offers dialect types and shows their documentation on hover", function()
+		local old_buf, old_preview = vim.api.nvim_get_current_buf(), vim.lsp.util.open_floating_preview
+		local ok, err = pcall(function()
+			for _, engine in ipairs({ "sqlite", "mysql", "postgres" }) do
+				dialect.set(buf, engine, root)
+				local items = {}
+				require("fox.query.completion").new():get_completions({ bufnr = buf, cursor = { 1, 0 } }, function(response)
+					for _, item in ipairs(response.items) do
+						if item.kind == 25 then
+							items[item.label] = item
+						end
+					end
+				end)
+				t.expect(items.TEXT.documentation.value).toContain("Engine documentation")
+				t.expect(items.JSONB ~= nil).toBe(engine == "postgres")
+				t.expect(items.STRING ~= nil).toBe(engine == "sqlite")
+			end
+			dialect.set(buf, "sqlite", root)
+			vim.api.nvim_buf_set_lines(buf, 1, -1, false, { "  name STRING," })
+			vim.api.nvim_set_current_buf(buf)
+			vim.api.nvim_win_set_cursor(0, { 2, 8 })
+			local received
+			vim.lsp.util.open_floating_preview = function(lines)
+				received = table.concat(lines, "\n")
+			end
+			require("fox.langs.sql.functions").hover(buf)
+			t.expect(received).toContain("STRING is not a text affinity")
+		end)
+		vim.lsp.util.open_floating_preview = old_preview
+		vim.api.nvim_set_current_buf(old_buf)
+		assert(ok, err)
+	end)
+
 	t.it("shows Shift+K function signatures, explanations, examples and source links", function()
 		local original, old_preview = vim.api.nvim_get_current_buf(), vim.lsp.util.open_floating_preview
 		local received

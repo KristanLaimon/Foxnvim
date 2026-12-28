@@ -1608,7 +1608,7 @@ function M.draw_connections(state)
 		local status = state.connection_status[profile.id]
 		local selected = active and active.profile and active.profile.id == profile.id
 		lines[#lines + 1] = (status == "failed" and "[Can't connect] " or selected and "* " or "  ")
-			.. ({ sqlite = "", postgres = "", mysql = "" })[profile.engine]
+			.. ({ sqlite = "", postgres = "", mysql = "", sqlserver = "SQL" })[profile.engine]
 			.. " "
 			.. profile.id
 		objects[#lines] = profile
@@ -1782,10 +1782,10 @@ function M.add_profile(existing)
 			end
 		end
 	end
-	M.select({ "sqlite", "mysql", "postgres" }, {
+	M.select({ "sqlite", "mysql", "postgres", "sqlserver" }, {
 		prompt = "Database engine",
 		format_item = function(engine)
-			return engine == "mysql" and "MySQL / MariaDB" or engine
+			return engine == "mysql" and "MySQL / MariaDB" or engine == "sqlserver" and "Microsoft SQL Server" or engine
 		end,
 	}, function(engine)
 		if not engine then
@@ -1793,7 +1793,8 @@ function M.add_profile(existing)
 		end
 		profile.engine = engine
 		local fields = engine == "sqlite" and { "id", "path" } or { "id", "host", "port", "database", "user", "password" }
-		local defaults = { host = "127.0.0.1", port = engine == "mysql" and "3306" or "5432" }
+		local defaults =
+			{ host = "127.0.0.1", port = engine == "mysql" and "3306" or engine == "sqlserver" and "1433" or "5432" }
 		if existing then
 			profile = vim.tbl_extend("force", existing, { engine = engine })
 			profile.path = engine == "sqlite" and existing.path or nil
@@ -2482,7 +2483,17 @@ function M.browse(item, popup)
 		end
 	end
 	local order = #ordering > 0 and (" ORDER BY " .. table.concat(ordering, ", ")) or ""
-	M.run("statement", "SELECT * FROM " .. name .. order .. " LIMIT 200", {}, item.key, nil, popup)
+	M.run(
+		"statement",
+		(active.profile.engine == "sqlserver" and "SELECT TOP 200 * FROM " or "SELECT * FROM ")
+			.. name
+			.. order
+			.. (active.profile.engine == "sqlserver" and "" or " LIMIT 200"),
+		{},
+		item.key,
+		nil,
+		popup
+	)
 end
 
 function M.insert_join(target)
@@ -2927,7 +2938,11 @@ function M.follow_row()
 		end
 		local name = (target.schema and sql.quote(target.schema, active.profile.engine) .. "." or "")
 			.. sql.quote(target.name, active.profile.engine)
-		local query = "SELECT * FROM " .. name .. " WHERE " .. table.concat(predicates, " AND ") .. " LIMIT 200"
+		local query = (active.profile.engine == "sqlserver" and "SELECT TOP 200 * FROM " or "SELECT * FROM ")
+			.. name
+			.. " WHERE "
+			.. table.concat(predicates, " AND ")
+			.. (active.profile.engine == "sqlserver" and "" or " LIMIT 200")
 		M.select({ "Run related-row query", "Cancel" }, { prompt = query }, function(choice)
 			if choice == "Run related-row query" then
 				M.run("statement", query, params, target.key)

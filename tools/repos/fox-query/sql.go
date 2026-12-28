@@ -245,14 +245,18 @@ func prepare(s, engine string) ([]statement, error) {
 	return out, nil
 }
 func boundSQL(s statement, engine string) string {
-	if engine != "postgres" {
+	if engine != "postgres" && engine != "sqlserver" {
 		return s.sql
 	}
 	var b strings.Builder
 	first := 0
 	for i, pos := range s.positions {
 		b.WriteString(s.sql[first:pos])
-		fmt.Fprintf(&b, "$%d", i+1)
+		if engine == "sqlserver" {
+			fmt.Fprintf(&b, "@p%d", i+1)
+		} else {
+			fmt.Fprintf(&b, "$%d", i+1)
+		}
 		first = pos + 1
 	}
 	b.WriteString(s.sql[first:])

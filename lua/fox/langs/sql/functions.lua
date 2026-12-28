@@ -468,6 +468,22 @@ function M.hover(buf)
 	end
 	local engine = require("fox.langs.sql.dialect").read(buf) or vim.b[buf].fox_sql_dialect
 	local word = vim.fn.expand("<cword>"):upper()
+	local line = vim.api.nvim_get_current_line()
+	local cursor = vim.api.nvim_win_get_cursor(0)[2] + 1
+	local after = line:sub(cursor):match("^[%w_]*%s*(.)")
+	local declaration = line:match('^%s*[%w_"`%[%]]+%s+[%w_]+%s*%(')
+	if after ~= "(" or declaration then
+		for _, item in ipairs(require("fox.langs.sql.types").items(engine)) do
+			if item.label == word then
+				vim.lsp.util.open_floating_preview(
+					vim.split(item.documentation.value, "\n", { plain = true }),
+					"markdown",
+					{ border = "rounded", focus_id = "fox_sql_hover" }
+				)
+				return
+			end
+		end
+	end
 	for _, item in ipairs(M.items(engine or "sqlite")) do
 		if item.label == word then
 			vim.lsp.util.open_floating_preview(

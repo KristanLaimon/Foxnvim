@@ -51,6 +51,9 @@ function M.get_completions(_, context, callback)
 		for _, item in ipairs(require("fox.langs.sql.functions").items(engine)) do
 			items[#items + 1], seen[item.label] = item, true
 		end
+		for _, item in ipairs(require("fox.langs.sql.types").items(engine)) do
+			items[#items + 1] = item
+		end
 	end
 	for _, keyword in ipairs({
 		"SELECT",

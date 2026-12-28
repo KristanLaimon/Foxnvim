@@ -160,6 +160,10 @@ func TestSQL(t *testing.T) {
 	if e != nil || len(ss[0].positions) != 1 {
 		t.Fatal(ss, e)
 	}
+	ss, e = prepare("SELECT ?, '?' AS literal, ?", "sqlserver")
+	if e != nil || boundSQL(ss[0], "sqlserver") != "SELECT @p1, '?' AS literal, @p2" {
+		t.Fatal(ss, e)
+	}
 	ss, e = prepare("SELECT '50%', ?, 100 % 7", "mysql")
 	if e != nil || boundSQL(ss[0], "mysql") != ss[0].sql {
 		t.Fatal(ss, e)

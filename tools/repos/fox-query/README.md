@@ -8,7 +8,7 @@ SQLite library, or driver installation is required.
 `go.mod`/`go.sum` pin source dependency versions. The build scripts generate
 `vendor/` locally when missing, including dependency licenses, then reuse it.
 Vendor source is Git-ignored to keep clones small. SQLite is embedded using
-modernc.org/sqlite. MySQL/MariaDB use go-sql-driver/mysql and PostgreSQL uses pgx. MariaDB profiles
+modernc.org/sqlite. MySQL/MariaDB use go-sql-driver/mysql and PostgreSQL uses pgx, and SQL Server uses go-mssqldb. MariaDB profiles
 select `engine: "mysql"` and use the MySQL SQL dialect.
 Go's runtime is compiled into each
 executable with CGO disabled, including Linux builds without a libc dependency.

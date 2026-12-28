@@ -139,7 +139,7 @@ return {
 		end, {
 			nargs = "?",
 			complete = function()
-				return { "mysql", "postgres", "sqlite" }
+				return { "mysql", "postgres", "sqlite", "sqlserver" }
 			end,
 		})
 		command("FoxQuerySyntaxCheck", query.syntax_check)

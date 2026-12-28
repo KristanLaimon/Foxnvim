@@ -19,6 +19,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
+	_ "github.com/microsoft/go-mssqldb"
 	_ "modernc.org/sqlite"
 )
 
@@ -113,6 +114,19 @@ func (d *driver) connect(ctx context.Context, p profile, root string) (any, erro
 			cfg.TLSConfig = "foxquery"
 		}
 		db, err = sql.Open("mysql", cfg.FormatDSN())
+	case "sqlserver":
+		host := p.Host
+		if host == "" {
+			host = "127.0.0.1"
+		}
+		port := p.Port
+		if port == 0 {
+			port = 1433
+		}
+		u := url.URL{Scheme: "sqlserver", User: url.UserPassword(p.User, p.Password), Host: net.JoinHostPort(host, strconv.Itoa(port))}
+		q := url.Values{"database": {p.Database}, "connection timeout": {"10"}, "encrypt": {"true"}}
+		u.RawQuery = q.Encode()
+		db, err = sql.Open("sqlserver", u.String())
 	case "postgres":
 		u := url.URL{Scheme: "postgres", User: url.UserPassword(p.User, p.Password), Path: p.Database}
 		host := p.Host
@@ -138,7 +152,7 @@ func (d *driver) connect(ctx context.Context, p profile, root string) (any, erro
 		}
 		db = stdlib.OpenDB(*cfg)
 	default:
-		return nil, fmt.Errorf("Choose sqlite, mysql, or postgres")
+		return nil, fmt.Errorf("Choose sqlite, mysql, postgres, or sqlserver")
 	}
 	if err != nil {
 		return nil, err
@@ -166,6 +180,8 @@ func (d *driver) connect(ctx context.Context, p profile, root string) (any, erro
 		if strings.Contains(","+mode+",", ",NO_BACKSLASH_ESCAPES,") {
 			d.syntax = "mysql-no-backslash"
 		}
+	case "sqlserver":
+		err = d.conn.QueryRowContext(ctx, "SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(128))").Scan(&version)
 	case "postgres":
 		{
 			schemas := p.Schemas

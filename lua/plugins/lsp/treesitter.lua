@@ -68,7 +68,7 @@ return {
 					local has_parser = pcall(vim.treesitter.get_parser, buf, lang)
 					if vim.b[buf].fox_indentexpr then
 						vim.bo[buf].indentexpr = vim.b[buf].fox_indentexpr
-					elseif has_parser then
+					elseif has_parser and vim.treesitter.query.get(lang, "indents") then
 						vim.bo[buf].indentexpr = "v:lua.require'nvim-treesitter.indent'.get_indent(v:lnum)"
 					end
 				end

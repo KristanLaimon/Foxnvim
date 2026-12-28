@@ -1,6 +1,6 @@
 local M = {}
 local storage = require("fox.query.storage")
-M.names = { mysql = "MySQL", postgres = "PostgreSQL", sqlite = "SQLite" }
+M.names = { mysql = "MySQL", postgres = "PostgreSQL", sqlite = "SQLite", sqlserver = "SQL Server" }
 
 function M.read(buf)
 	local line = vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] or ""
@@ -26,7 +26,7 @@ function M.options(root)
 		preferred = "sqlite"
 	end
 	local options = { preferred }
-	for _, name in ipairs({ "mysql", "postgres", "sqlite" }) do
+	for _, name in ipairs({ "mysql", "postgres", "sqlite", "sqlserver" }) do
 		if name ~= preferred then
 			options[#options + 1] = name
 		end
@@ -36,7 +36,7 @@ end
 
 function M.set(buf, name, root)
 	if not M.names[name] then
-		return nil, "Choose mysql, postgres, or sqlite"
+		return nil, "Choose mysql, postgres, sqlite, or sqlserver"
 	end
 	local settings, err = storage.load(root, "settings.json", {})
 	if not settings then

@@ -86,7 +86,7 @@ function M.cache(root, fingerprint)
 		data.syntax ~= nil
 		and (
 			type(data.syntax) ~= "string"
-			or not vim.tbl_contains({ "sqlite", "mysql", "mysql-no-backslash", "postgres" }, data.syntax)
+			or not vim.tbl_contains({ "sqlite", "mysql", "mysql-no-backslash", "postgres", "sqlserver" }, data.syntax)
 		)
 	then
 		return nil, "Invalid cached SQL dialect; refresh metadata"
@@ -178,8 +178,8 @@ function M.validate(profile)
 	if type(profile) ~= "table" or type(profile.id) ~= "string" or not profile.id:match("^[%w_-]+$") then
 		return nil, "Profile id must contain letters, digits, _ or -"
 	end
-	if not vim.tbl_contains({ "sqlite", "mysql", "postgres" }, profile.engine) then
-		return nil, "Choose sqlite, mysql, or postgres"
+	if not vim.tbl_contains({ "sqlite", "mysql", "postgres", "sqlserver" }, profile.engine) then
+		return nil, "Choose sqlite, mysql, postgres, or sqlserver"
 	end
 	if profile.password ~= nil then
 		return nil, "Remove password from the shared profile; use the connection prompt (saved privately) or password_env"

@@ -162,8 +162,17 @@ function M.find_config(ctx, names)
 	end
 	local filename = vim.api.nvim_buf_get_name(ctx.buf)
 	local dir = filename ~= "" and vim.fs.dirname(filename) or ctx.root
-	return vim.fs.find(names, { path = dir, upward = true, type = "file" })[1]
-		or vim.fs.find(names, { path = ctx.root, type = "file" })[1]
+	local found = vim.fs.find(names, { path = dir, upward = true, type = "file" })[1]
+	if found then
+		return found
+	end
+	for _, name in ipairs(names) do
+		local candidate = vim.fs.joinpath(ctx.root, name)
+		local stat = vim.uv.fs_stat(candidate)
+		if stat and stat.type == "file" then
+			return candidate
+		end
+	end
 end
 
 function M.formatter_override(buf, name, base)

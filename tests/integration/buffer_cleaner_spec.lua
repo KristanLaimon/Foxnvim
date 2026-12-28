@@ -2,6 +2,40 @@ local t = require("fox.lib.foxnvim.test")
 require("lazy").load({ plugins = { "fox_buffer_cleaner" } })
 local cleaner = _G.BufferCleaner
 
+t.describe("C# indentation", function()
+	t.it("keeps native indentation when Tree-sitter has no indentation query", function()
+		local buf = vim.api.nvim_create_buf(true, false)
+		vim.api.nvim_set_current_buf(buf)
+		local query_get = vim.treesitter.query.get
+		vim.treesitter.query.get = function(lang, name)
+			if lang == "c_sharp" and name == "indents" then
+				return nil
+			end
+			return query_get(lang, name)
+		end
+		vim.bo[buf].filetype = "cs"
+		vim.treesitter.query.get = query_get
+		t.expect(vim.bo[buf].indentexpr:find("nvim%-treesitter%.indent") == nil).toBe(true)
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+			"class Test",
+			"{",
+			"    void Method()",
+			"    {",
+			"        if (id == 1)",
+			"        {",
+			"",
+			"        }",
+			"    }",
+			"}",
+		})
+		t.expect(vim.fn.indent(6)).toBe(8)
+		t.expect(vim.api.nvim_buf_call(buf, function()
+			return vim.fn["GetCSIndent"](7)
+		end)).toBe(12)
+		vim.api.nvim_buf_delete(buf, { force = true })
+	end)
+end)
+
 t.describe("buffer cleaner event batching", function()
 	t.it("coalesces enter events and allows another cleanup after completion", function()
 		cleaner.setup()
