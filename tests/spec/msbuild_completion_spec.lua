@@ -52,4 +52,41 @@ t.describe("MSBuild tag completion", function()
 		vim.api.nvim_buf_delete(buf, { force = true })
 		vim.fn.readfile = saved
 	end)
+
+	t.it("completes item attributes and copy modes across multiple lines", function()
+		local buf = vim.api.nvim_create_buf(false, true)
+		local function complete(lines)
+			vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+			local line, result = lines[#lines], nil
+			completion.new():get_completions({ bufnr = buf, line = line, cursor = { #lines, #line } }, function(value)
+				result = value.items
+			end)
+			return result
+		end
+		local function find(items, label)
+			for _, item in ipairs(items) do
+				if item.label == label then
+					return item
+				end
+			end
+		end
+		local update = find(complete({ "<Project>", "<ItemGroup>", "<None Up" }), "Update")
+		t.expect(update.textEdit.newText).toBe('Update="$1"$0')
+		t.expect(update.textEdit.range.start.character).toBe(6)
+		local lines = { "<Project>", "<ItemGroup>", '<None Update="Assets/**/*"', "  CopyToOut" }
+		local output = find(complete(lines), "CopyToOutputDirectory")
+		t.expect(output.textEdit.newText).toBe('CopyToOutputDirectory="$1"$0')
+		t.expect(find(complete(lines), "CopyToPublishDirectory") ~= nil).toBe(true)
+		t.expect(find(complete(lines), "Update")).toBeNil()
+		lines[4] = '  CopyToOutputDirectory="Pres'
+		local value = find(complete(lines), "PreserveNewest")
+		t.expect(value.textEdit.newText).toBe("PreserveNewest")
+		t.expect(value.textEdit.range.start.character).toBe(#lines[4] - 4)
+		lines[4] = "  CopyToPublishDirectory='If"
+		t.expect(find(complete(lines), "IfDifferent") ~= nil).toBe(true)
+		lines[4] = '  Update="Assets/'
+		t.expect(#complete(lines)).toBe(0)
+		t.expect(#complete({ "<Project>", "<!-- <ItemGroup>", "<None Cop" })).toBe(0)
+		vim.api.nvim_buf_delete(buf, { force = true })
+	end)
 end)

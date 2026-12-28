@@ -26,19 +26,60 @@ local function walk(dir, out, extension)
 	end
 end
 
-function M.projects(root)
-	local paths, projects = {}, {}
-	walk(root, paths, ".csproj")
-	for _, path in ipairs(paths) do
-		local source = read(path) or ""
-		if source:lower():match("include%s*=%s*[\"']xunit[\"']") then
-			projects[#projects + 1] = { path = path, name = vim.fn.fnamemodify(path, ":t:r"), adapter = M }
+function M.projects(root, done)
+	local pending, projects, cancelled = { root }, {}, false
+	local excluded = { bin = true, obj = true, [".git"] = true, [".vs"] = true, node_modules = true }
+	local function next_directory()
+		if cancelled then
+			return
 		end
+		local dir = table.remove(pending)
+		if not dir then
+			table.sort(projects, function(a, b)
+				return a.path < b.path
+			end)
+			done(projects)
+			return
+		end
+		vim.uv.fs_scandir(dir, function(_, entries)
+			vim.schedule(function()
+				if cancelled then
+					return
+				end
+				if not entries then
+					next_directory()
+					return
+				end
+				local function process_batch()
+					if cancelled then
+						return
+					end
+					for _ = 1, 128 do
+						local name, kind = vim.uv.fs_scandir_next(entries)
+						if not name then
+							next_directory()
+							return
+						end
+						local path = vim.fs.joinpath(dir, name)
+						if kind == "directory" and not excluded[name] then
+							pending[#pending + 1] = path
+						elseif kind == "file" and name:lower():match("%.csproj$") then
+							local source = read(path) or ""
+							if source:lower():match("include%s*=%s*[\"']xunit[\"']") then
+								projects[#projects + 1] = { path = path, name = vim.fn.fnamemodify(path, ":t:r"), adapter = M }
+							end
+						end
+					end
+					vim.schedule(process_batch)
+				end
+				process_batch()
+			end)
+		end)
 	end
-	table.sort(projects, function(a, b)
-		return a.path < b.path
-	end)
-	return projects
+	next_directory()
+	return function()
+		cancelled = true
+	end
 end
 
 function M.discovery_command(project)

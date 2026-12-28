@@ -3,6 +3,14 @@
 Open the right sidebar with `:TestExplorer` or the Command Palette. The explorer
 discovers supported projects in the current workspace and runs commands in the
 background. Normal Vim motions and `/`, `n`, and `N` work in the sidebar.
+When the current file is inside a solution, discovery starts at the nearest
+`.sln` or `.slnx` directory, including test projects in its subfolders. Project
+scanning is asynchronous. Broad home, temporary, and filesystem roots are not
+scanned without a more specific project context.
+
+Click a project or group to expand it, a test to open its source, or a toolbar
+button to run, refresh, stop, or filter. Groups start collapsed. An animated
+ASCII character shows active discovery and test runs.
 
 | Key | Action |
 | --- | --- |
@@ -30,10 +38,12 @@ frameworks; use a single-target project for unambiguous results.
 ## Adding an adapter
 
 A language module can export `test_adapter` as a Lua module name. The adapter
-exports `projects(root)`, `discovery_command(project)`,
+exports `projects(root, callback)`, `discovery_command(project)`,
 `parse_discovery(stdout)`, `run_command(project, names, results_dir)`, and
 `results(results_dir)`. Projects provide `name`, `path`, and `adapter`;
 discovery returns test display names and a boolean indicating whether the
 output was recognized. Results map those names to `outcome`, `duration`,
 `message`, and `stack`. `source(project, test)` may return a path and line.
-Commands are argument arrays, launched asynchronously in the workspace.
+`projects` calls the callback asynchronously with the projects and returns a
+cancellation function. Commands are argument arrays, launched asynchronously
+in the workspace.

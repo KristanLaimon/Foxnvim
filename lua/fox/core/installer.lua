@@ -1047,6 +1047,7 @@ local function build_language_bundles()
 				mason_components = mason_components,
 				treesitter = lang.treesitter or {},
 				dotnet_tools = lang.dotnet_tools,
+				custom_components = lang.bundle_components or {},
 			})
 		end
 	end
@@ -1160,18 +1161,29 @@ function M.get_bundle_status(bundle)
 	end
 
 	local badge_parts = {}
+	local custom_installed, custom_total = 0, 0
+	for _, component in ipairs(bundle.custom_components or {}) do
+		custom_total = custom_total + 1
+		if component.installed() then
+			custom_installed = custom_installed + 1
+		end
+	end
 	local lsp_badge = category_badge("LSP", mason_installed, mason_total)
 	local ts_badge = category_badge("TS", ts_installed, ts_total)
+	local custom_badge = category_badge("TOOLS", custom_installed, custom_total)
 	if lsp_badge then
 		table.insert(badge_parts, lsp_badge)
 	end
 	if ts_badge then
 		table.insert(badge_parts, ts_badge)
 	end
+	if custom_badge then
+		table.insert(badge_parts, custom_badge)
+	end
 
 	return {
-		installed_count = mason_installed + ts_installed,
-		total_count = mason_total + ts_total,
+		installed_count = mason_installed + ts_installed + custom_installed,
+		total_count = mason_total + ts_total + custom_total,
 		badge = table.concat(badge_parts, " "),
 		missing_runtimes = {},
 		blocked = false,
@@ -1222,8 +1234,8 @@ local function run_batch(jobs, action)
 	-- 2. Split the selection into "already done" vs. actual work, so the
 	-- toasts only ever describe what's really about to happen.
 	local installed_ts = get_installed_ts_parsers()
-	local todo_mason, todo_ts, todo_dotnet = {}, {}, {}
-	local seen_mason, seen_ts, seen_dotnet = {}, {}, {}
+	local todo_mason, todo_ts, todo_dotnet, todo_custom = {}, {}, {}, {}
+	local seen_mason, seen_ts, seen_dotnet, seen_custom = {}, {}, {}, {}
 	local bundle_names = {}
 
 	for _, job in ipairs(runnable) do
@@ -1256,13 +1268,22 @@ local function run_batch(jobs, action)
 				any_for_bundle = true
 			end
 		end
+		for _, component in ipairs(job.bundle.custom_components or {}) do
+			if vim.tbl_contains(job.sel.custom or {}, component.id) and not seen_custom[component.id] then
+				seen_custom[component.id] = true
+				if installing ~= component.installed() then
+					table.insert(todo_custom, component)
+					any_for_bundle = true
+				end
+			end
+		end
 
 		if any_for_bundle then
 			table.insert(bundle_names, job.bundle.name)
 		end
 	end
 
-	local total_todo = #todo_mason + #todo_ts + #todo_dotnet
+	local total_todo = #todo_mason + #todo_ts + #todo_dotnet + #todo_custom
 	if total_todo == 0 then
 		vim.notify(
 			string.format("ℹ️ Nothing to %s -- selection is already %s.", action, installing and "installed" or "removed"),
@@ -1322,6 +1343,20 @@ local function run_batch(jobs, action)
 			vim.system({ "dotnet", "tool", action, "-g", tool })
 		end
 	end
+	for _, component in ipairs(todo_custom) do
+		local ok, err = pcall(component[action], function()
+			if lang_buf and vim.api.nvim_buf_is_valid(lang_buf) then
+				M.render_language_manager_buffer()
+			end
+		end)
+		if not ok then
+			total_todo = total_todo - 1
+			vim.notify(component.label .. ": " .. tostring(err), vim.log.levels.ERROR, { title = "Language Manager" })
+		end
+	end
+	if total_todo == 0 then
+		return
+	end
 
 	vim.notify(
 		string.format(
@@ -1338,19 +1373,37 @@ end
 --- Installs every package, parser, and dotnet tool in a language bundle.
 --- @param bundle table
 function M.install_language_bundle(bundle)
-	run_batch(
-		{ { bundle = bundle, sel = { mason = bundle.mason_pkgs, ts = bundle.treesitter, dotnet = bundle.dotnet_tools } } },
-		"install"
-	)
+	run_batch({
+		{
+			bundle = bundle,
+			sel = {
+				mason = bundle.mason_pkgs,
+				ts = bundle.treesitter,
+				dotnet = bundle.dotnet_tools,
+				custom = vim.tbl_map(function(c)
+					return c.id
+				end, bundle.custom_components or {}),
+			},
+		},
+	}, "install")
 end
 
 --- Uninstalls every package, parser, and dotnet tool in a language bundle.
 --- @param bundle table
 function M.uninstall_language_bundle(bundle)
-	run_batch(
-		{ { bundle = bundle, sel = { mason = bundle.mason_pkgs, ts = bundle.treesitter, dotnet = bundle.dotnet_tools } } },
-		"uninstall"
-	)
+	run_batch({
+		{
+			bundle = bundle,
+			sel = {
+				mason = bundle.mason_pkgs,
+				ts = bundle.treesitter,
+				dotnet = bundle.dotnet_tools,
+				custom = vim.tbl_map(function(c)
+					return c.id
+				end, bundle.custom_components or {}),
+			},
+		},
+	}, "uninstall")
 end
 
 --- Installs only the given component subset of a language bundle.
@@ -1396,7 +1449,13 @@ local function count_selected_components(item)
 			sel = sel + 1
 		end
 	end
-	for _, v in pairs(item.comp.dotnet) do
+	for _, v in pairs(item.comp.dotnet or {}) do
+		tot = tot + 1
+		if v then
+			sel = sel + 1
+		end
+	end
+	for _, v in pairs(item.comp.custom or {}) do
 		tot = tot + 1
 		if v then
 			sel = sel + 1
@@ -1419,6 +1478,9 @@ local function set_item_components(item, val)
 	end
 	for k in pairs(item.comp.dotnet) do
 		item.comp.dotnet[k] = val
+	end
+	for k in pairs(item.comp.custom or {}) do
+		item.comp.custom[k] = val
 	end
 	item.selected = val
 end
@@ -1501,6 +1563,12 @@ function M.render_language_manager_buffer()
 				table.insert(lines, string.format("        %s %-4s %-32s %s", sel_mark, "NET", tool, "?"))
 				lang_line_map[#lines] = { kind = "component", item = item, ctype = "dotnet", key = tool }
 			end
+			for _, component in ipairs(item.bundle.custom_components or {}) do
+				local sel_mark = item.comp.custom[component.id] and "[x]" or "[ ]"
+				local mark = component.installed() and "✓" or "❌"
+				table.insert(lines, string.format("        %s %-4s %-32s %s", sel_mark, "LSP", component.label, mark))
+				lang_line_map[#lines] = { kind = "component", item = item, ctype = "custom", key = component.id }
+			end
 
 			table.insert(lines, "")
 		end
@@ -1554,7 +1622,7 @@ function M.open_language_manager()
 		-- Installation badges describe state; checkboxes select this operation only.
 		local auto_select = false
 
-		local comp = { mason = {}, ts = {}, dotnet = {} }
+		local comp = { mason = {}, ts = {}, dotnet = {}, custom = {} }
 		for _, c in ipairs(bundle.mason_components or {}) do
 			comp.mason[c.pkg] = auto_select
 		end
@@ -1563,6 +1631,9 @@ function M.open_language_manager()
 		end
 		for _, tool in ipairs(bundle.dotnet_tools or {}) do
 			comp.dotnet[tool] = auto_select
+		end
+		for _, component in ipairs(bundle.custom_components or {}) do
+			comp.custom[component.id] = auto_select
 		end
 
 		table.insert(lang_items, {
@@ -1644,7 +1715,7 @@ function M.open_language_manager()
 	end
 
 	local function collect_selection(item)
-		local mason, ts, dotnet = {}, {}, {}
+		local mason, ts, dotnet, custom = {}, {}, {}, {}
 		for pkg, v in pairs(item.comp.mason) do
 			if v then
 				table.insert(mason, pkg)
@@ -1660,7 +1731,16 @@ function M.open_language_manager()
 				table.insert(dotnet, tool)
 			end
 		end
-		return { mason = mason, ts = ts, dotnet = dotnet }
+		for id, v in pairs(item.comp.custom) do
+			if v then
+				table.insert(custom, id)
+			end
+		end
+		local selection = { mason = mason, ts = ts, dotnet = dotnet }
+		if #custom > 0 then
+			selection.custom = custom
+		end
+		return selection
 	end
 
 	local function apply_selection(action)
@@ -1700,6 +1780,12 @@ function M.open_language_manager()
 			}
 			if item.bundle.dotnet_tools then
 				table.insert(details, "Dotnet Tools: " .. table.concat(item.bundle.dotnet_tools, ", "))
+			end
+			if #(item.bundle.custom_components or {}) > 0 then
+				local names = vim.tbl_map(function(component)
+					return component.label
+				end, item.bundle.custom_components)
+				table.insert(details, "Other Tools: " .. table.concat(names, ", "))
 			end
 			vim.notify(table.concat(details, "\n"), vim.log.levels.INFO, {
 				title = item.bundle.name .. " Component Details",

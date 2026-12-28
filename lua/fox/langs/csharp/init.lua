@@ -196,6 +196,7 @@ M.requires = {
 }
 M.treesitter = { "c_sharp" }
 M.dotnet_tools = { "csharp-ls" }
+M.bundle_components = { require("fox.langs.csharp.msbuild_install") }
 
 --- conform.nvim formatter list per filetype.
 M.formatters_by_ft = {

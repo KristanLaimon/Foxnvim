@@ -102,4 +102,26 @@ t.describe("installer operation selection", function()
 		t.expect(#calls[1].jobs).toBe(1)
 		t.expect(calls[1].jobs[1].sel).toEqual({ mason = { "pkg2" }, ts = {}, dotnet = {} })
 	end)
+
+	t.it("selects a language-owned tool independently in the expanded bundle", function()
+		vim.api.nvim_win_close(win, true)
+		installer.language_bundles[3].custom_components = {
+			{
+				id = "msbuild-project-tools",
+				label = "MSBuild Project Tools",
+				installed = function()
+					return false
+				end,
+			},
+		}
+		installer.open_language_manager()
+		win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+		row("Installed optional")
+		key("<CR>")
+		row("MSBuild Project Tools")
+		key("<Space>")
+		key("i")
+		t.expect(#calls).toBe(1)
+		t.expect(calls[1].jobs[1].sel).toEqual({ mason = {}, ts = {}, dotnet = {}, custom = { "msbuild-project-tools" } })
+	end)
 end)

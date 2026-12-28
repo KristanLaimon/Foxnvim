@@ -94,6 +94,7 @@
 ---@field treesitter? string[] Treesitter parser names the Language Tooling Manager installs alongside this language's Mason packages.
 ---@field health_tools? {cmd: string, name: string, alt?: string, note?: string}[] Optional system tools reported by FoxHealthCheck, without blocking editor tooling installation.
 ---@field bundle_extra_mason_pkgs? string[] Mason package names the bundle installs beyond what `mason_order` resolves -- for tools intentionally absent from `M.mason` (e.g. a DAP tool installed through a different mechanism, a standalone linter).
+---@field bundle_components? { id: string, label: string, installed: fun(): boolean, install: fun(on_change: fun()), uninstall: fun(on_change: fun()) }[] Optional language-owned tools managed outside Mason; call on_change after completion.
 ---@field PRETTIER_CONFIG_FILES? string[] Prettier config file patterns indicating project-managed formatting style.
 ---@field BIOME_CONFIG_FILES? string[] Biome config file patterns.
 ---@field ESLINT_CONFIG_FILES? string[] ESLint config file patterns.

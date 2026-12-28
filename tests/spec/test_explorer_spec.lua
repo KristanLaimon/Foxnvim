@@ -36,8 +36,9 @@ t.describe("xUnit Test Explorer adapter", function()
 		local buf = vim.api.nvim_create_buf(false, true)
 		vim.api.nvim_set_current_buf(buf)
 		local ok, err = pcall(explorer.open)
-		local opened = explorer.states[vim.fn.getcwd()]
+		local opened = explorer.states[require("fox.core.path").normalize(vim.fn.getcwd())]
 		if opened and opened.win and vim.api.nvim_win_is_valid(opened.win) then
+			vim.api.nvim_feedkeys("x", "x", false)
 			vim.api.nvim_win_close(opened.win, true)
 		end
 		vim.api.nvim_set_current_buf(previous)
@@ -46,5 +47,50 @@ t.describe("xUnit Test Explorer adapter", function()
 		t.expect(ok).toBe(true)
 		t.expect(err).toBe(nil)
 		t.expect(opened ~= nil).toBe(true)
+	end)
+
+	t.it("finds only projects beneath the selected root without blocking the caller", function()
+		local dir = vim.fn.tempname()
+		local root = dir .. "/workspace"
+		vim.fn.mkdir(root .. "/tests/nested", "p")
+		vim.fn.mkdir(dir .. "/unrelated", "p")
+		vim.fn.mkdir(root .. "/tests/obj", "p")
+		local csproj = { '<Project><PackageReference Include="xunit" /></Project>' }
+		vim.fn.writefile(csproj, root .. "/tests/nested/inside.csproj")
+		vim.fn.writefile(csproj, root .. "/tests/obj/generated.csproj")
+		vim.fn.writefile(csproj, dir .. "/unrelated/outside.csproj")
+		local found
+		local cancel = adapter.projects(root, function(projects)
+			found = projects
+		end)
+		t.expect(found).toBe(nil)
+		local completed = vim.wait(3000, function()
+			return found ~= nil
+		end)
+		cancel()
+		vim.fn.delete(dir, "rf")
+		t.expect(completed).toBe(true)
+		t.expect(#found).toBe(1)
+		t.expect(found[1].name).toBe("inside")
+	end)
+
+	t.it("does not report results after a scan is cancelled", function()
+		local dir = vim.fn.tempname()
+		vim.fn.mkdir(dir, "p")
+		local called = false
+		local cancel = adapter.projects(dir, function()
+			called = true
+		end)
+		cancel()
+		local finished = false
+		vim.defer_fn(function()
+			finished = true
+		end, 50)
+		local completed = vim.wait(3000, function()
+			return finished
+		end, 10)
+		vim.fn.delete(dir, "rf")
+		t.expect(completed).toBe(true)
+		t.expect(called).toBe(false)
 	end)
 end)

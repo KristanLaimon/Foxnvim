@@ -241,6 +241,81 @@ describe("fox.core.installer", function()
 		assert(ok, err)
 	end)
 
+	it("manages only selected language-owned components and reports their status", function()
+		local installed, calls = false, {}
+		local component = {
+			id = "test-server",
+			label = "Test server",
+			installed = function()
+				return installed
+			end,
+			install = function(done)
+				installed = true
+				calls[#calls + 1] = "install"
+				done()
+			end,
+			uninstall = function(done)
+				installed = false
+				calls[#calls + 1] = "uninstall"
+				done()
+			end,
+		}
+		local bundle = { name = "Test", custom_components = { component } }
+		local notify = vim.notify
+		vim.notify = function() end
+		local ok, err = pcall(function()
+			expect(installer.get_bundle_status(bundle).installed_count).toBe(0)
+			installer.install_batch({ { bundle = bundle, sel = {} } })
+			expect(#calls).toBe(0)
+			local job = { bundle = bundle, sel = { custom = { "test-server" } } }
+			installer.install_batch({ job, job })
+			expect(calls).toEqual({ "install" })
+			expect(installer.get_bundle_status(bundle).installed_count).toBe(1)
+			installer.uninstall_batch({ job })
+			expect(calls).toEqual({ "install", "uninstall" })
+		end)
+		vim.notify = notify
+		assert(ok, err)
+	end)
+
+	it("offers MSBuild Project Tools as an optional C# component", function()
+		local cs = require("fox.langs").langs.csharp
+		local bundle
+		for _, entry in ipairs(installer.language_bundles) do
+			if entry.name == cs.bundle_name then
+				bundle = entry
+			end
+		end
+		expect(bundle.is_minimal == true).toBe(false)
+		expect(bundle.custom_components[1].id).toBe("msbuild-project-tools")
+	end)
+
+	it("does not report an install as triggered when a component cannot start", function()
+		local messages = {}
+		local notify = vim.notify
+		vim.notify = function(message)
+			messages[#messages + 1] = message
+		end
+		local component = {
+			id = "broken-server",
+			label = "Broken server",
+			installed = function()
+				return false
+			end,
+			install = function()
+				error("missing dependency")
+			end,
+		}
+		local ok, err = pcall(
+			installer.install_batch,
+			{ { bundle = { name = "Test", custom_components = { component } }, sel = { custom = { component.id } } } }
+		)
+		vim.notify = notify
+		assert(ok, err)
+		expect(#messages).toBe(2)
+		expect(messages[2]:find("missing dependency", 1, true) ~= nil).toBe(true)
+	end)
+
 	it("counts and bulk-sets per-component selection purely in memory", function()
 		local item = {
 			bundle = { name = "Fake Bundle" },

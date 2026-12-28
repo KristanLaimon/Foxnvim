@@ -10,7 +10,7 @@ FoxVim provides a full **C#**, **.NET**, and **Blazor** development environment,
 
 | Feature | Tool / Package | Details |
 | :--- | :--- | :--- |
-| **Language Server (LSP)** | `omnisharp`, MSBuild Project Tools | `omnisharp` for C# source files; MSBuild Project Tools for project files (separately installed) |
+| **Language Server (LSP)** | `omnisharp`, MSBuild Project Tools | `omnisharp` for C# source files; optional MSBuild Project Tools for project files |
 | **Metadata & Decompilation** | Local `fox.langs.csharp.navigation` | Safe "Go to Definition" into external BCL/NuGet assemblies without UI freeze |
 | **Formatters (Conform)** | `csharpier` | Code formatting for `.cs` files |
 | **Treesitter Parsers** | `c_sharp` | Syntax highlighting for C# and Razor/Blazor constructs |
@@ -28,19 +28,24 @@ It offers project-aware completions, property descriptions and NuGet references.
 Typing an opening tag suggests elements appropriate to its parent, such as
 property groups inside `Project` and properties inside `PropertyGroup`.
 You can also type a bare name such as `Deb` inside a `Project`, `PropertyGroup`,
-or `ItemGroup` and accept a complete tag from the MSBuild catalog.
+or `ItemGroup` and accept a complete tag from the MSBuild catalog. Inside an item, completion also suggests attributes and metadata, including `Update`, `CopyToOutputDirectory` and `CopyToPublishDirectory`, with copy mode values such as `PreserveNewest`.
 Press `Ctrl-Space` to open completion and again to show its documentation; use
 `K` on an existing element for hover information. Documentation and examples
 depend on the server's metadata; custom properties and some SDK properties may
 have no description. The server also documents limitations for dynamic items.
 
-The server is installed separately from the C# bundle. Download the
+In `:LanguageManager`, expand **C# / .NET**, select **MSBuild Project Tools**,
+and press `i`. The installer downloads the verified 0.6.5
 [MSBuild Project Tools VSIX](https://open-vsx.org/extension/tintoy/msbuild-project-tools),
-extract it as a ZIP, and copy its `extension/language-server` directory to
-`stdpath('data')/msbuild-project-tools` (run `:echo stdpath('data')` to find
-the data directory). The directory must contain
-`MSBuildProjectTools.LanguageServer.Host.dll`. Install .NET and restart Neovim;
-`:LspInfo` should show `msbuild_project_tools_server` on a project file.
+checks its SHA-256 checksum, and installs its server to
+`stdpath('data')/msbuild-project-tools`. It requires the .NET SDK and `curl`,
+plus `tar` on Windows or `unzip` on other platforms. Restart Neovim after
+installation; `:LspInfo` should show `msbuild_project_tools_server` on a project file.
+The server's `NuGet.Frameworks.dll` comes from the SDK selected at installation
+to avoid an MSBuild assembly version mismatch. Projects selecting a different SDK
+with `global.json` may need a matching assembly. The manager leaves an existing
+server installation untouched; uninstalling this component removes its directory,
+including any locally customized help files.
 Project files retain the `xml` filetype and XML highlighting even without the
 server. When `DOTNET_ROOT` points to a .NET installation, the server uses its
 `dotnet` host for both startup and SDK discovery; otherwise it uses `dotnet` on
