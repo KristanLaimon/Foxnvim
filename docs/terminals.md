@@ -20,16 +20,6 @@ Clicking terminal content enters terminal input mode, including when the termina
 
 ---
 
-## Agent session restoration
-
-When you open a FoxVim terminal, FoxVim automatically registers session hooks for supported agents available on your PATH (Codex, Claude Code, OpenCode and Antigravity). When Codex prompts for hook review, approve the FoxVim hook with `/hooks` and reopen your conversation in Codex so its startup hook can report the session. Antigravity reports its conversation ID after the first prompt. To retry registration, use `:TerminalAgentInstall` or name one agent, for example `:TerminalAgentInstall codex`.
-
-Start each agent from a FoxVim terminal. FoxVim records its conversation ID and slot in Neovim's local state for that project. When you return, the agent terminals are placed in consecutive slots starting at 1, in their previous relative order. After restarting Neovim, it reopens the same conversations using the installed CLI's resume command. Restored terminals start in the background and can be opened with `Alt+1..9`.
-
-Closing a terminal with `:TerminalKillCurrent` removes its saved session. The agent's own history supplies the conversation after a restart.
-
----
-
 ## ⌨️ Terminal Shortcuts & Commands
 
 - `<Alt + 1..9>`: Select & switch to terminal #1..9 (Normal, Insert, and Terminal modes)
