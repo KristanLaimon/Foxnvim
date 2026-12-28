@@ -11,6 +11,8 @@
 ---@type FoxLangModule
 local M = {}
 
+M.test_adapter = "fox.langs.csharp.xunit"
+
 --- The lspconfig/mason server name(s) this language owns.
 M.lsp_server = { "omnisharp", "csharp_ls", "msbuild_project_tools_server" }
 

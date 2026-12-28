@@ -75,6 +75,8 @@ for detailed descriptions and examples.
 
 ## 🧰 Ex Commands & Command Palette Actions
 
+* `:TestExplorer` – Discover and run xUnit tests in the sidebar; see [Test Explorer](../test-explorer.md).
+
 Accessible via **Command Palette** (`<C-S-p>` / `:CommandPalette`):
 
 * `:CsharpNewType` – Reopen the type template popup for the current empty `.cs` buffer. See [file creation templates](../file-templates.md) to add menu choices.
@@ -136,3 +138,7 @@ name reports an error without overwriting it.
 1. **`🎯 Launch .NET Assembly DLL (C#)`**: Auto-detects or prompts for compiled `.dll` inside `bin/Debug/net8.0/` or `net9.0/`.
 2. **`🌐 Launch & Debug Blazor Server App`**: Launches Blazor Server application DLL with `ASPNETCORE_ENVIRONMENT=Development`.
 3. **`🔌 Attach to Running .NET / Blazor Process`**: Pick running `dotnet` process ID to attach `netcoredbg`.
+
+### Solution XML completion
+
+In `.slnx` files, completion suggests solution elements and their attributes. Type a project or folder name inside `Solution` or `Folder` to insert a complete project entry. Path completion also searches project files under the current working directory, including that directory itself, and inserts paths relative to the solution file.

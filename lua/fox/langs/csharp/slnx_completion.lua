@@ -1,4 +1,4 @@
-﻿local M = {}
+local M = {}
 
 -- https://github.com/microsoft/vs-solutionpersistence/blob/main/src/Microsoft.VisualStudio.SolutionPersistence/Serializer/Xml/Slnx.xsd
 local children = {
@@ -24,7 +24,32 @@ local attributes = {
 	Properties = { "Name", "Scope" },
 	Property = { "Name", "Value" },
 }
-local required = { Project = "Path", Folder = "Name", File = "Path", BuildDependency = "Project", Properties = "Name", Property = "Name", BuildType = "Name", Platform = "Name" }
+local required = {
+	Project = "Path",
+	Folder = "Name",
+	File = "Path",
+	BuildDependency = "Project",
+	Properties = "Name",
+	Property = "Name",
+	BuildType = "Name",
+	Platform = "Name",
+}
+
+local function relative_path(from, path)
+	local from_parts = vim.split(vim.fs.normalize(from), "/", { plain = true })
+	local path_parts = vim.split(vim.fs.normalize(path), "/", { plain = true })
+	if from_parts[1]:lower() ~= path_parts[1]:lower() then
+		return nil
+	end
+	local function same(a, b)
+		return vim.fn.has("win32") == 1 and a:lower() == b:lower() or a == b
+	end
+	while #from_parts > 0 and #path_parts > 0 and same(from_parts[1], path_parts[1]) do
+		table.remove(from_parts, 1)
+		table.remove(path_parts, 1)
+	end
+	return string.rep("../", #from_parts) .. table.concat(path_parts, "/")
+end
 
 function M.new()
 	return setmetatable({}, { __index = M })
@@ -42,29 +67,47 @@ function M.get_completions(_, ctx, callback)
 			kind = 10,
 			insertTextFormat = snippet and 2 or 1,
 			textEdit = {
-				range = { start = { line = ctx.cursor[1] - 1, character = start }, ["end"] = { line = ctx.cursor[1] - 1, character = #before } },
+				range = {
+					start = { line = ctx.cursor[1] - 1, character = start },
+					["end"] = { line = ctx.cursor[1] - 1, character = #before },
+				},
 				newText = replacement,
 			},
 		}
+	end
+	local function project_paths()
+		local solution_dir = vim.fs.dirname(vim.api.nvim_buf_get_name(ctx.bufnr))
+		local paths = {}
+		for _, path in ipairs(vim.fn.globpath(vim.fn.getcwd(), "**/*.*proj", false, true)) do
+			local normalized = vim.fs.normalize(path)
+			if not normalized:match("/obj/") and not normalized:match("/bin/") then
+				local relative = relative_path(solution_dir, normalized)
+				if relative then
+					paths[#paths + 1] = relative
+				end
+			end
+		end
+		return paths
+	end
+	local function escape_path(path, quote)
+		return path
+			:gsub("&", "&amp;")
+			:gsub("<", "&lt;")
+			:gsub(quote == '"' and '"' or "'", quote == '"' and "&quot;" or "&apos;")
 	end
 	local tag_start = text:match(".*()<")
 	local tag = tag_start and text:sub(tag_start) or ""
 	local element = tag:match("^<([%a][%w]*)%s")
 	local parent = require("fox.langs.csharp.msbuild_completion").parent_element
-	if element and attributes[element] and parent(text:sub(1, tag_start - 1)) then
+	if
+		element
+		and attributes[element]
+		and ((element == "Solution" and text:sub(1, tag_start - 1):match("^%s*$")) or parent(text:sub(1, tag_start - 1)))
+	then
 		local attr, quote, value = tag:match("([%w]+)%s*=%s*(['\"])([^'\"]*)$")
 		if (element == "Project" and attr == "Path") or (element == "BuildDependency" and attr == "Project") then
-			local solution_dir = vim.fs.dirname(vim.api.nvim_buf_get_name(ctx.bufnr))
-			local cwd = vim.fn.getcwd()
-			for _, path in ipairs(vim.fn.globpath(cwd, "**/*.*proj", false, true)) do
-				local normalized = vim.fs.normalize(path)
-				if not normalized:match("/obj/") and not normalized:match("/bin/") then
-					local relative = vim.fs.relpath(solution_dir, normalized)
-					if relative then
-						local escaped = relative:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(quote == '"' and '"' or "'", quote == '"' and "&quot;" or "&apos;")
-						add(relative, escaped, #before - #value, false)
-					end
-				end
+			for _, path in ipairs(project_paths()) do
+				add(path, escape_path(path, quote), #before - #value, false)
 			end
 		elseif not quote then
 			local prefix = before:match("([%w_]*)$") or ""
@@ -81,14 +124,21 @@ function M.get_completions(_, ctx, callback)
 		if prefix then
 			local prefix_start = #text - #prefix + 1
 			local container = parent(text:sub(1, prefix_start - 1))
-			local options = container and children[container] or (text:sub(1, prefix_start - 1):match("^%s*$") and { "Solution" } or {})
+			local options = container and children[container]
+				or (text:sub(1, prefix_start - 1):match("^%s*$") and { "Solution" } or {})
+			if container == "Solution" or container == "Folder" then
+				for _, path in ipairs(project_paths()) do
+					add(path, '<Project Path="' .. escape_path(path, '"') .. '" />', #before - #prefix, false)
+				end
+			end
 			for _, name in ipairs(options or {}) do
 				local attribute = required[name]
 				if (name == "BuildType" or name == "Platform") and container ~= "Configurations" then
 					attribute = "Project"
 				end
 				local body = attribute and (" " .. attribute .. '="$1"') or ""
-				local insertion = children[name] and ("<" .. name .. body .. ">$0</" .. name .. ">") or ("<" .. name .. body .. " />$0")
+				local insertion = children[name] and ("<" .. name .. body .. ">$0</" .. name .. ">")
+					or ("<" .. name .. body .. " />$0")
 				add(name, insertion, #before - #prefix, true)
 			end
 		end
