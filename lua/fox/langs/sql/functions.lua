@@ -87,6 +87,58 @@ local common = {
 }
 
 local engines = {
+	sqlserver = {
+		{
+			"GETDATE",
+			"",
+			"Returns the current database system timestamp as DATETIME without a time-zone offset.",
+			"SELECT GETDATE();",
+		},
+		{
+			"SYSDATETIME",
+			"",
+			"Returns the current system date and time as DATETIME2 with greater fractional precision than GETDATE.",
+			"SELECT SYSDATETIME();",
+		},
+		{ "SYSUTCDATETIME", "", "Returns the current UTC date and time as DATETIME2.", "SELECT SYSUTCDATETIME();" },
+		{
+			"DATEADD",
+			"datepart, number, date",
+			"Adds a signed number of datepart units to a date or time value.",
+			"SELECT DATEADD(day, 7, GETDATE());",
+		},
+		{
+			"DATEDIFF",
+			"datepart, startdate, enddate",
+			"Counts datepart boundaries crossed between two dates and returns an integer.",
+			"SELECT DATEDIFF(day, '2026-01-01', '2026-01-03');",
+		},
+		{
+			"DATEPART",
+			"datepart, date",
+			"Returns an integer representing the requested part of a date.",
+			"SELECT DATEPART(year, GETDATE());",
+		},
+		{
+			"ISNULL",
+			"expression, replacement",
+			"Returns the replacement when the expression is NULL; the return type follows the first argument and conversion can truncate the replacement.",
+			"SELECT ISNULL(CAST(NULL AS varchar(10)), 'fox');",
+		},
+		{
+			"LEN",
+			"expression",
+			"Returns the number of characters excluding trailing spaces; binary input is measured in bytes.",
+			"SELECT LEN('fox');",
+		},
+		{ "NEWID", "", "Returns a new UNIQUEIDENTIFIER value.", "SELECT NEWID();" },
+		{
+			"CONCAT",
+			"value, value [, ...]",
+			"Concatenates arguments after converting them to strings; NULL arguments become empty strings.",
+			"SELECT CONCAT('fox', NULL, 'sql');",
+		},
+	},
 	mysql = {
 		{
 			"CURDATE",
@@ -407,6 +459,7 @@ local engines = {
 }
 
 local references = {
+	sqlserver = "https://learn.microsoft.com/en-us/sql/t-sql/functions/functions",
 	mysql = "https://dev.mysql.com/doc/refman/8.4/en/functions.html",
 	postgres = "https://www.postgresql.org/docs/current/functions.html",
 	sqlite = "https://www.sqlite.org/lang_corefunc.html",

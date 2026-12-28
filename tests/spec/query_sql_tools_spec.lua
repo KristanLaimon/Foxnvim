@@ -63,7 +63,7 @@ t.describe("SQL dialect tooling", function()
 	end)
 
 	t.it("offers dialect functions with documentation even without a connection", function()
-		for _, name in ipairs({ "mysql", "postgres", "sqlite" }) do
+		for _, name in ipairs({ "mysql", "postgres", "sqlite", "sqlserver" }) do
 			dialect.set(buf, name, root)
 			local items = {}
 			require("fox.query.completion").new():get_completions({ bufnr = buf, cursor = { 1, 0 } }, function(response)
@@ -71,7 +71,7 @@ t.describe("SQL dialect tooling", function()
 					items[item.label] = item
 				end
 			end)
-			local expected = ({ mysql = "CURDATE", postgres = "DATE_TRUNC", sqlite = "STRFTIME" })[name]
+			local expected = ({ mysql = "CURDATE", postgres = "DATE_TRUNC", sqlite = "STRFTIME", sqlserver = "GETDATE" })[name]
 			t.expect(items[expected].documentation.value).toContain("Example:")
 			t.expect(items[expected].documentation.value).toContain("Engine documentation")
 			t.expect(items.SELECT.kind).toBe(14)
@@ -82,7 +82,7 @@ t.describe("SQL dialect tooling", function()
 	t.it("offers dialect types and shows their documentation on hover", function()
 		local old_buf, old_preview = vim.api.nvim_get_current_buf(), vim.lsp.util.open_floating_preview
 		local ok, err = pcall(function()
-			for _, engine in ipairs({ "sqlite", "mysql", "postgres" }) do
+			for _, engine in ipairs({ "sqlite", "mysql", "postgres", "sqlserver" }) do
 				dialect.set(buf, engine, root)
 				local items = {}
 				require("fox.query.completion").new():get_completions({ bufnr = buf, cursor = { 1, 0 } }, function(response)
@@ -95,6 +95,10 @@ t.describe("SQL dialect tooling", function()
 				t.expect(items.TEXT.documentation.value).toContain("Engine documentation")
 				t.expect(items.JSONB ~= nil).toBe(engine == "postgres")
 				t.expect(items.STRING ~= nil).toBe(engine == "sqlite")
+				t.expect(items.DATETIMEOFFSET ~= nil).toBe(engine == "sqlserver")
+				if engine == "sqlserver" then
+					t.expect(items.ROWVERSION.documentation.value).toContain("not a date or time")
+				end
 			end
 			dialect.set(buf, "sqlite", root)
 			vim.api.nvim_buf_set_lines(buf, 1, -1, false, { "  name STRING," })
@@ -106,6 +110,11 @@ t.describe("SQL dialect tooling", function()
 			end
 			require("fox.langs.sql.functions").hover(buf)
 			t.expect(received).toContain("STRING is not a text affinity")
+			dialect.set(buf, "sqlserver", root)
+			vim.api.nvim_buf_set_lines(buf, 1, -1, false, { "  name NVARCHAR(100)," })
+			vim.api.nvim_win_set_cursor(0, { 2, 9 })
+			require("fox.langs.sql.functions").hover(buf)
+			t.expect(received).toContain("UTF-16 byte-pairs")
 		end)
 		vim.lsp.util.open_floating_preview = old_preview
 		vim.api.nvim_set_current_buf(old_buf)

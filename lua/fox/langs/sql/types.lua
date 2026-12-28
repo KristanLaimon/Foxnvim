@@ -1,6 +1,124 @@
 local M = {}
 
 local catalogs = {
+	sqlserver = {
+		{
+			"TINYINT",
+			"Unsigned 8-bit integer",
+			"Stores whole numbers from 0 through 255 in 1 byte. SQL Server integer types have no UNSIGNED modifier.",
+		},
+		{ "SMALLINT", "16-bit integer", "Stores whole numbers from -32768 through 32767 in 2 bytes." },
+		{
+			"INT INTEGER",
+			"32-bit integer",
+			"Stores whole numbers from -2147483648 through 2147483647 in 4 bytes. INTEGER is a synonym for INT. IDENTITY(seed, increment) can generate values for a column.",
+		},
+		{
+			"BIGINT",
+			"64-bit integer",
+			"Stores signed 64-bit whole numbers in 8 bytes. Use IDENTITY(seed, increment) when a generated column value is needed.",
+		},
+		{
+			"BIT",
+			"Boolean value",
+			"Stores 0, 1, or NULL. Converting a nonzero value to BIT produces 1; BIT columns can be packed together for storage.",
+		},
+		{
+			"DECIMAL NUMERIC DEC",
+			"Exact decimal",
+			"DECIMAL(p,s) stores exact fixed-precision numbers. Precision p is the total number of digits (1 to 38); scale s is the number of digits after the decimal point (0 to p). DECIMAL and NUMERIC are synonyms. Example: DECIMAL(12,2).",
+		},
+		{
+			"MONEY SMALLMONEY",
+			"Monetary value",
+			"Fixed-scale monetary types with four decimal places. Arithmetic involving these types can introduce rounding or truncation; DECIMAL with an appropriate scale is often preferable for calculations.",
+		},
+		{
+			"FLOAT REAL",
+			"Approximate number",
+			"Approximate IEEE 754 floating-point numbers. FLOAT(n) uses binary precision; REAL is equivalent to FLOAT(24). Avoid these types for exact decimal amounts.",
+		},
+		{
+			"CHAR VARCHAR",
+			"Character string",
+			"CHAR(n) is fixed length; VARCHAR(n) is variable length and VARCHAR(MAX) supports large values. The length n is measured in bytes, not characters. Encoding depends on the collation, including UTF-8 collations. Example: VARCHAR(100).",
+		},
+		{
+			"NCHAR NVARCHAR",
+			"Unicode string",
+			"NCHAR(n) is fixed length; NVARCHAR(n) is variable length and NVARCHAR(MAX) supports large values. The length n counts UTF-16 byte-pairs, not necessarily characters. Prefix Unicode literals with N, for example N'Fox'. Example: NVARCHAR(100).",
+		},
+		{
+			"TEXT NTEXT IMAGE",
+			"Deprecated large object",
+			"Legacy large-object type scheduled for removal. For new work use VARCHAR(MAX), NVARCHAR(MAX), or VARBINARY(MAX), respectively.",
+		},
+		{
+			"BINARY VARBINARY",
+			"Binary string",
+			"BINARY(n) stores fixed-length bytes; VARBINARY(n) stores variable-length bytes and VARBINARY(MAX) supports large values. Example: VARBINARY(256).",
+		},
+		{
+			"DATE",
+			"Calendar date",
+			"Stores a date from 0001-01-01 through 9999-12-31, without time or time zone. An unambiguous ISO-style literal is '2026-12-27'.",
+		},
+		{
+			"TIME",
+			"Time of day",
+			"Stores a time of day without a date or time zone. TIME(p) accepts fractional-second precision from 0 through 7; the default is 7.",
+		},
+		{
+			"DATETIME2",
+			"Date and time",
+			"Stores date and time without a time zone, with fractional-second precision from 0 through 7. It has a wider date range and greater precision than DATETIME. Example: DATETIME2(3).",
+		},
+		{
+			"DATETIMEOFFSET",
+			"Date, time and offset",
+			"Stores a date and time with a UTC offset and fractional-second precision from 0 through 7. The offset is retained, but it is not a named time zone or daylight-saving rule.",
+		},
+		{
+			"DATETIME SMALLDATETIME",
+			"Legacy date and time",
+			"Stores a date and time without a time zone. DATETIME rounds to .000, .003 or .007 seconds; SMALLDATETIME has minute precision. Prefer DATETIME2 for new work.",
+		},
+		{
+			"ROWVERSION TIMESTAMP",
+			"Row version",
+			"An automatically generated 8-byte binary version number, useful for optimistic concurrency. TIMESTAMP is a deprecated synonym for ROWVERSION; it is not a date or time.",
+		},
+		{
+			"UNIQUEIDENTIFIER",
+			"UUID",
+			"Stores a 16-byte GUID. NEWID() generates a GUID; NEWSEQUENTIALID() can be used in a column default where supported.",
+		},
+		{
+			"XML",
+			"XML document",
+			"Stores XML data. XML can be untyped or associated with an XML schema collection; SQL Server provides XML methods and indexes.",
+		},
+		{
+			"SQL_VARIANT",
+			"Variant value",
+			"Stores values of supported SQL Server data types together with type metadata. Some types, including large-value types, cannot be stored in SQL_VARIANT.",
+		},
+		{
+			"GEOMETRY GEOGRAPHY",
+			"Spatial value",
+			"GEOMETRY models planar coordinates; GEOGRAPHY models round-earth coordinates. Spatial reference identifiers and methods determine how spatial operations behave.",
+		},
+		{
+			"HIERARCHYID",
+			"Hierarchy position",
+			"Compact representation of a position in a tree. The type provides methods to navigate and compare hierarchy positions; it does not enforce a tree relationship by itself.",
+		},
+		{
+			"JSON VECTOR",
+			"Version-dependent type",
+			"Availability depends on the SQL Server version and platform. Consult the Microsoft reference before using this type in a schema.",
+		},
+	},
 	sqlite = {
 		{
 			"INTEGER INT TINYINT SMALLINT MEDIUMINT BIGINT INT2 INT8",
@@ -131,6 +249,7 @@ local catalogs = {
 }
 
 local references = {
+	sqlserver = "https://learn.microsoft.com/en-us/sql/t-sql/data-types/data-types-transact-sql",
 	sqlite = "https://www.sqlite.org/datatype3.html",
 	postgres = "https://www.postgresql.org/docs/current/datatype.html",
 	mysql = "https://dev.mysql.com/doc/refman/8.4/en/data-types.html",
