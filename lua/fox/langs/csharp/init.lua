@@ -231,6 +231,21 @@ end
 M.dap_filetypes = { "cs" }
 
 function M.dap_setup(dap)
+	if vim.fn.has("win32") == 1 then
+		-- netcoredbg matches PDB document paths using Windows separators.
+		dap.listeners.before.event_initialized.fox_coreclr_paths = function(session)
+			if session.config.type ~= "coreclr" then
+				return
+			end
+			local request = session.request
+			function session:request(command, arguments, ...)
+				if command == "setBreakpoints" and arguments.source and arguments.source.path then
+					arguments.source.path = arguments.source.path:gsub("/", "\\")
+				end
+				return request(self, command, arguments, ...)
+			end
+		end
+	end
 	dap.adapters.coreclr = function(callback)
 		local windows = vim.fn.has("win32") == 1
 		local binary = vim.fn.stdpath("data")

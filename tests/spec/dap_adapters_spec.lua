@@ -29,7 +29,7 @@ describe("local Mason DAP registration", function()
 		return path
 	end
 	local function adapter(lang, name)
-		local dap = { adapters = {}, configurations = {} }
+		local dap = { adapters = {}, configurations = {}, listeners = { before = { event_initialized = {} } } }
 		require("fox.langs." .. lang).dap_setup(dap)
 		local result = dap.adapters[name]
 		if type(result) == "function" then
