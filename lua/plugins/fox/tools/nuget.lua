@@ -37,13 +37,6 @@ M.settings = {
 		--- Open the manager.
 		open = nil,
 	},
-
-	--- Both attribute orders of a PackageReference. Each pattern captures two
-	--- values; `swap` says the version comes first.
-	reference_patterns = {
-		{ pattern = '<PackageReference%s+Include="([^"]+)"%s+Version="([^"]+)"', swap = false },
-		{ pattern = '<PackageReference%s+Version="([^"]+)"%s+Include="([^"]+)"', swap = true },
-	},
 }
 
 --- Notification helper carrying the module's title.
@@ -93,22 +86,29 @@ end
 --- Package references declared in a project file, sorted by name.
 --- @param csproj_path string
 --- @return table[] packages `{ name, version }`
-local function parse_packages(csproj_path)
+function M.parse_packages(csproj_path)
 	local content = store.read_file(csproj_path)
 	if not content then
 		return {}
 	end
 
 	local packages, seen = {}, {}
-	for _, rule in ipairs(M.settings.reference_patterns) do
-		for first, second in content:gmatch(rule.pattern) do
-			local name = rule.swap and second or first
-			local version = rule.swap and first or second
-			if not seen[name] then
-				seen[name] = true
-				table.insert(packages, { name = name, version = version })
-			end
+	content = content:gsub("<!%-%-.-%-%->", "")
+	local function add_reference(attributes, body)
+		local name = attributes:match("%f[%w]Include%s*=%s*['\"]([^'\"]+)['\"]")
+		local version = attributes:match("%f[%w]Version%s*=%s*['\"]([^'\"]+)['\"]")
+			or body:match("<Version%s*>(.-)</Version%s*>")
+		if name and not seen[name:lower()] then
+			seen[name:lower()] = true
+			table.insert(packages, { name = name, version = version or "managed" })
 		end
+	end
+	content = content:gsub("<PackageReference%s+([^>]-)/%s*>", function(attributes)
+		add_reference(attributes, "")
+		return ""
+	end)
+	for attributes, body in content:gmatch("<PackageReference%s+([^>]-)>(.-)</PackageReference%s*>") do
+		add_reference(attributes, body)
 	end
 
 	table.sort(packages, function(a, b)
@@ -120,16 +120,21 @@ end
 --- Runs `dotnet` with the given arguments, reporting the outcome.
 --- @param args string[] Arguments after `dotnet`.
 --- @param on_done fun(ok: boolean)|nil
-local function run_dotnet(args, on_done)
+function M.run_dotnet(args, on_done)
 	notify("dotnet " .. table.concat(args, " "))
 
-	vim.system(vim.list_extend({ "dotnet" }, args), { text = true }, function(result)
+	local started, err = pcall(vim.system, vim.list_extend({ "dotnet" }, args), { text = true }, function(result)
 		vim.schedule(function()
 			if result.code ~= 0 then
-				notify(
-					(result.stderr ~= "" and result.stderr or result.stdout) or "dotnet command failed",
-					vim.log.levels.ERROR
-				)
+				local errors = {}
+				for line in ((result.stdout or "") .. "\n" .. (result.stderr or "")):gmatch("[^\r\n]+") do
+					if line:lower():find("error", 1, true) then
+						table.insert(errors, line)
+					end
+				end
+				local output = #errors > 0 and table.concat(errors, "\n")
+					or vim.trim((result.stderr or "") ~= "" and result.stderr or (result.stdout or ""))
+				notify(output ~= "" and output or "dotnet command failed (exit " .. result.code .. ")", vim.log.levels.ERROR)
 			else
 				notify("Done")
 			end
@@ -138,6 +143,12 @@ local function run_dotnet(args, on_done)
 			end
 		end)
 	end)
+	if not started then
+		notify("Could not start dotnet: " .. tostring(err), vim.log.levels.ERROR)
+		if on_done then
+			on_done(false)
+		end
+	end
 end
 
 --- Builds the `dotnet add package` argument list.
@@ -188,6 +199,19 @@ function M.search_packages(query, callback)
 	end
 end
 
+function M.format_downloads(count)
+	if type(count) ~= "number" then
+		return "?"
+	end
+	for _, unit in ipairs({ { 1e9, "B" }, { 1e6, "M" }, { 1e3, "k" } }) do
+		if count >= unit[1] or (unit[1] > 1e3 and count >= unit[1] - unit[1] / 20000) then
+			local value = string.format("%.1f", count / unit[1]):gsub("%.0$", "")
+			return value .. unit[2]
+		end
+	end
+	return tostring(count)
+end
+
 --- Browse the public catalog. The prompt is the server-side search query.
 function M.show_search(csproj)
 	local pickers = require("telescope.pickers")
@@ -203,7 +227,12 @@ function M.show_search(csproj)
 			entry_maker = function(package)
 				return {
 					value = package,
-					display = string.format("%s  (%s)", package.id, package.version or "?"),
+					display = string.format(
+						"%s  (%s)  Downloads: %s",
+						package.id,
+						package.version or "?",
+						M.format_downloads(package.totalDownloads)
+					),
 					ordinal = package.id,
 				}
 			end,
@@ -259,7 +288,7 @@ function M.show_search(csproj)
 									M.show_search(csproj)
 									return
 								end
-								run_dotnet(add_package_args(csproj, selection.value.id, version), function()
+								M.run_dotnet(add_package_args(csproj, selection.value.id, version), function()
 									M.show_picker(csproj)
 								end)
 							end)
@@ -311,7 +340,7 @@ function M.show_picker(csproj)
 			}),
 			{
 				finder = finders.new_table({
-					results = parse_packages(csproj),
+					results = M.parse_packages(csproj),
 					entry_maker = function(entry)
 						return {
 							value = entry,
@@ -361,7 +390,7 @@ function M.show_picker(csproj)
 										refresh()
 										return
 									end
-									run_dotnet(add_package_args(csproj, name, version), refresh)
+									M.run_dotnet(add_package_args(csproj, name, version), refresh)
 								end)
 							end)
 						end)
@@ -379,7 +408,7 @@ function M.show_picker(csproj)
 									refresh()
 									return
 								end
-								run_dotnet(add_package_args(csproj, package.name, version), refresh)
+								M.run_dotnet(add_package_args(csproj, package.name, version), refresh)
 							end)
 						end)
 					end)
@@ -391,7 +420,7 @@ function M.show_picker(csproj)
 						end
 						actions.close(prompt_bufnr)
 						vim.schedule(function()
-							run_dotnet({ "remove", csproj, "package", package.name }, refresh)
+							M.run_dotnet({ "remove", csproj, "package", package.name }, refresh)
 						end)
 					end)
 

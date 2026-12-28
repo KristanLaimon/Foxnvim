@@ -61,7 +61,7 @@ M.settings = {
 
 	--- Profile form geometry, in cells.
 	form_width = 78,
-	form_height = 18,
+	form_height = 19,
 
 	--- Fields in the profile form, in display order. `edit` names the behaviour:
 	---   "text"   -> prompt through input_modal
@@ -91,7 +91,14 @@ M.settings = {
 		},
 		{ key = "mode", label = "Execution Mode", edit = "swap", values = { "run", "debug" } },
 		{ key = "is_default", label = "Primary Default", edit = "toggle" },
-		{ key = "auto_build", label = "Auto Build", edit = "toggle" },
+		{ key = "auto_build", label = "Auto Build", edit = "toggle", runtime = "dotnet" },
+		{
+			key = "dotnet_profile",
+			label = "Dotnet Profile",
+			edit = "swap",
+			values = { "Debug", "Production" },
+			runtime = "dotnet",
+		},
 	},
 
 	keys = {
@@ -224,6 +231,7 @@ function M.new_profile(root)
 		mode = "debug",
 		is_default = false,
 		auto_build = false,
+		dotnet_profile = "Debug",
 	}
 end
 
@@ -521,7 +529,8 @@ function M.run_profile(profile)
 		if target:match("%.dll$") then
 			target = vim.fn.fnamemodify(target, ":h")
 		end
-		table.insert(pre_tasks, 1, "dotnet build " .. target)
+		local configuration = profile.dotnet_profile == "Production" and "Release" or "Debug"
+		table.insert(pre_tasks, 1, "dotnet build " .. target .. " --configuration " .. configuration)
 	end
 
 	M.run_pre_launch_tasks(pre_tasks, function(success)
@@ -545,7 +554,13 @@ function M.run_profile(profile)
 		end
 
 		notify("🚀 Launching profile: " .. profile_name .. " (" .. cmd .. ")")
-		require("plugins.fox.dev.tasks").run_custom_command(cmd, profile.env or {})
+		local env = vim.deepcopy(profile.env or {})
+		if profile.runtime == "dotnet" then
+			local dotnet_env = profile.dotnet_profile == "Production" and "Production" or "Development"
+			env.DOTNET_ENVIRONMENT = dotnet_env
+			env.ASPNETCORE_ENVIRONMENT = dotnet_env
+		end
+		require("plugins.fox.dev.tasks").run_custom_command(cmd, env)
 	end)
 end
 
@@ -572,6 +587,9 @@ local function render_field_value(profile, field)
 	if field.key == "is_default" then
 		return value and "✅ YES (Primary for Ctrl+Shift+S)" or "❌ No"
 	end
+	if field.key == "dotnet_profile" then
+		return value == "Production" and "Production" or "Debug"
+	end
 	if field.key == "auto_build" then
 		return value and "✅ YES (dotnet build before launch)" or "❌ No  (dotnet only)"
 	end
@@ -588,8 +606,18 @@ function M.open_form_editor(root, existing_profile, on_saved)
 
 	local is_edit = existing_profile ~= nil
 	local profile = existing_profile and vim.deepcopy(existing_profile) or M.new_profile(root)
-	local fields = M.settings.form_fields
+	local fields = {}
 	local selected = 1
+	local function update_fields()
+		fields = {}
+		for _, field in ipairs(M.settings.form_fields) do
+			if not field.runtime or field.runtime == profile.runtime then
+				table.insert(fields, field)
+			end
+		end
+		selected = math.min(selected, #fields)
+	end
+	update_fields()
 
 	local buf, win = ui.float({
 		width = M.settings.form_width,
@@ -642,7 +670,8 @@ function M.open_form_editor(root, existing_profile, on_saved)
 			profile[field.key] = not profile[field.key]
 			render()
 		elseif field.edit == "swap" then
-			profile[field.key] = profile[field.key] == field.values[1] and field.values[2] or field.values[1]
+			local current = profile[field.key] or field.values[1]
+			profile[field.key] = current == field.values[1] and field.values[2] or field.values[1]
 			render()
 		elseif field.edit == "cycle" then
 			local cur = 1
@@ -654,6 +683,7 @@ function M.open_form_editor(root, existing_profile, on_saved)
 			end
 			local next_rt = runtimes.order[(cur % #runtimes.order) + 1]
 			profile[field.key] = next_rt
+			update_fields()
 
 			local is_ts_default = profile.entry_point == "src/index.ts"
 				or profile.entry_point == "src/main.ts"
@@ -753,9 +783,11 @@ function M.open_form_editor(root, existing_profile, on_saved)
 	vim.keymap.set("n", "<Tab>", move(1), kopts)
 	vim.keymap.set("n", "k", move(-1), kopts)
 
-	for idx = 1, #fields do
+	for idx = 1, #M.settings.form_fields do
 		vim.keymap.set("n", tostring(idx), function()
-			edit_field(idx)
+			if fields[idx] then
+				edit_field(idx)
+			end
 		end, kopts)
 	end
 
@@ -791,7 +823,7 @@ end
 --- @param p table Profile.
 --- @return string[] lines
 local function profile_card(p)
-	return {
+	local lines = {
 		"┌──────────────────────────────────────────────────────────────┐",
 		string.format("│ 🚀 PROFILE CARD: %-43s │", p.name:sub(1, 43)),
 		"├──────────────────────────────────────────────────────────────┤",
@@ -813,12 +845,17 @@ local function profile_card(p)
 			"│ ⭐ Primary Default: %-42s │",
 			(p.is_default and "✅ YES (Primary for Ctrl+Shift+S)" or "❌ No"):sub(1, 42)
 		),
-		string.format(
-			"│ 🔨 Auto Build:     %-42s │",
-			(p.auto_build and "✅ YES (dotnet build first)" or "❌ No"):sub(1, 42)
-		),
 		"└──────────────────────────────────────────────────────────────┘",
 	}
+	if p.runtime == "dotnet" then
+		table.insert(lines, #lines, string.format("| Auto Build:       %-42s |", p.auto_build and "YES" or "No"))
+		table.insert(
+			lines,
+			#lines,
+			string.format("| Dotnet Profile:   %-42s |", p.dotnet_profile == "Production" and "Production" or "Debug")
+		)
+	end
+	return lines
 end
 
 --- One row of the picker list.

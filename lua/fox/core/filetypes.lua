@@ -22,6 +22,7 @@ function M.setup()
 	vim.filetype.add({
 		extension = {
 			csproj = "xml",
+			slnx = "xml",
 			fsproj = "xml",
 			vbproj = "xml",
 			props = "xml",

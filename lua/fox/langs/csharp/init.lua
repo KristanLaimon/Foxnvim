@@ -18,6 +18,11 @@ M.lsp_server = { "omnisharp", "csharp_ls", "msbuild_project_tools_server" }
 ---@type table<string, vim.lsp.Config>
 M.lsp_config = {
 	msbuild_project_tools_server = {
+		on_init = function(client)
+			-- The server supports completion but omits it from initialize capabilities.
+			client.server_capabilities.completionProvider = client.server_capabilities.completionProvider
+				or { triggerCharacters = { "<" }, resolveProvider = false }
+		end,
 		enabled = vim.fn.filereadable(
 			vim.fn.stdpath("data") .. "/msbuild-project-tools/MSBuildProjectTools.LanguageServer.Host.dll"
 		) == 1,
@@ -200,7 +205,7 @@ M.formatters_by_ft = {
 --- @param root string Project root.
 --- @param entry string Entry point: a `.dll`, a `.csproj`, or a directory.
 --- @return string|nil dll Absolute path to the newest matching DLL.
-local function find_dotnet_dll(root, entry)
+local function find_dotnet_dll(root, entry, configuration)
 	local path = require("fox.core.path")
 	local full = path.join(root, entry)
 	if entry:match("%.dll$") then
@@ -218,7 +223,7 @@ local function find_dotnet_dll(root, entry)
 	end
 
 	local newest, newest_time = nil, -1
-	for _, dll in ipairs(vim.fn.glob(proj_dir .. "/bin/**/" .. name .. ".dll", false, true)) do
+	for _, dll in ipairs(vim.fn.glob(proj_dir .. "/bin/" .. configuration .. "/**/" .. name .. ".dll", false, true)) do
 		local mtime = vim.fn.getftime(dll)
 		if mtime > newest_time then
 			newest, newest_time = path.normalize(dll), mtime
@@ -314,9 +319,13 @@ M.dap_configs = {
 --- the DLL is on disk by the time this runs.
 M.launch_runtimes = {
 	dotnet = {
-		command = "dotnet run --project",
+		command = function(ctx)
+			local configuration = ctx.profile.dotnet_profile == "Production" and "Release" or "Debug"
+			return "dotnet run --no-launch-profile --configuration " .. configuration .. " --project"
+		end,
 		dap = function(profile, root, ctx)
-			local dll = find_dotnet_dll(root, ctx.entry)
+			local production = profile.dotnet_profile == "Production"
+			local dll = find_dotnet_dll(root, ctx.entry, production and "Release" or "Debug")
 			if not dll then
 				vim.notify(
 					"❌ No built DLL found for "
@@ -333,6 +342,10 @@ M.launch_runtimes = {
 				name = profile.name,
 				program = dll,
 				cwd = root,
+				env = vim.tbl_extend("force", profile.env or {}, {
+					DOTNET_ENVIRONMENT = production and "Production" or "Development",
+					ASPNETCORE_ENVIRONMENT = production and "Production" or "Development",
+				}),
 			}
 		end,
 	},

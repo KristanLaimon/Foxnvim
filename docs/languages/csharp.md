@@ -25,6 +25,10 @@ FoxVim provides a full **C#**, **.NET**, and **Blazor** development environment,
 `.csproj`, `.fsproj`, `.vbproj`, `.props`, `.targets` and `.tasks` use the
 [MSBuild Project Tools language server](https://github.com/tintoy/msbuild-project-tools-server).
 It offers project-aware completions, property descriptions and NuGet references.
+Typing an opening tag suggests elements appropriate to its parent, such as
+property groups inside `Project` and properties inside `PropertyGroup`.
+You can also type a bare name such as `Deb` inside a `Project`, `PropertyGroup`,
+or `ItemGroup` and accept a complete tag from the MSBuild catalog.
 Press `Ctrl-Space` to open completion and again to show its documentation; use
 `K` on an existing element for hover information. Documentation and examples
 depend on the server's metadata; custom properties and some SDK properties may

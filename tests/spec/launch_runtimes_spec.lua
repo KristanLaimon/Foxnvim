@@ -57,7 +57,12 @@ describe("runtimes.build_command", function()
 	it("targets the project, not the file, for dotnet", function()
 		local cmd = runtimes.build_command(profile("dotnet", { entry_point = "Api/Api.csproj" }), ROOT)
 
-		expect(cmd).toBe("dotnet run --project Api/Api.csproj")
+		expect(cmd).toBe("dotnet run --no-launch-profile --configuration Debug --project Api/Api.csproj")
+	end)
+
+	it("uses Release for a production dotnet profile", function()
+		local cmd = runtimes.build_command(profile("dotnet", { entry_point = ".", dotnet_profile = "Production" }), ROOT)
+		expect(cmd).toBe("dotnet run --no-launch-profile --configuration Release --project .")
 	end)
 
 	it("appends arguments after the entry point", function()
@@ -134,6 +139,24 @@ describe("runtimes.build_dap_config", function()
 		expect(cfg).toBeNil()
 	end)
 
+	it("selects the DLL and environment for the chosen dotnet profile", function()
+		local root = vim.fn.tempname()
+		for _, config in ipairs({ "Debug", "Release" }) do
+			vim.fn.mkdir(root .. "/bin/" .. config .. "/net10.0", "p")
+			vim.fn.writefile({}, root .. "/bin/" .. config .. "/net10.0/App.dll")
+		end
+		vim.fn.writefile({}, root .. "/App.csproj")
+		local p = profile("dotnet", { entry_point = ".", dotnet_profile = "Production" })
+		local cfg = runtimes.build_dap_config(p, root)
+		expect(cfg.program).toBe(require("fox.core.path").normalize(root .. "/./bin/Release/net10.0/App.dll"))
+		expect(cfg.env.ASPNETCORE_ENVIRONMENT).toBe("Production")
+		p.dotnet_profile = "Debug"
+		cfg = runtimes.build_dap_config(p, root)
+		expect(cfg.program).toBe(require("fox.core.path").normalize(root .. "/./bin/Debug/net10.0/App.dll"))
+		expect(cfg.env.DOTNET_ENVIRONMENT).toBe("Development")
+		vim.fn.delete(root, "rf")
+	end)
+
 	it("accepts a pre-built dll as the entry point", function()
 		local cfg = runtimes.build_dap_config(profile("dotnet", { entry_point = "bin/App.dll" }), ROOT)
 
@@ -150,7 +173,7 @@ describe("runtimes.build_dap_config", function()
 		local p = profile("dotnet", { entry_point = "." })
 		local cmd, ctx = runtimes.build_command(p, root)
 		local cfg = runtimes.build_dap_config(p, root)
-		expect(cmd).toBe("dotnet run --project .")
+		expect(cmd).toBe("dotnet run --no-launch-profile --configuration Debug --project .")
 		expect(ctx.entry).toBe(".")
 		expect(cfg.program).toBe(require("fox.core.path").normalize(root .. "/./bin/Debug/net10.0/DifferentName.dll"))
 		expect(runtimes.context(profile("dotnet", { entry_point = "Program.cs" }), root).entry).toBe(".")

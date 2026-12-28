@@ -44,7 +44,7 @@ A Telescope card picker: default profile pinned first (⭐), each row showing mo
 
 ### The form editor
 
-One floating screen, eight fields, no wizard steps:
+One floating screen, with additional fields for DOTNET profiles:
 
 | # | Field | Notes |
 | :-- | :--- | :--- |
@@ -55,9 +55,10 @@ One floating screen, eight fields, no wizard steps:
 | 5 | Pre-launch Tasks | Comma-separated; run in order, abort the launch on any non-zero exit |
 | 6 | Execution Mode | 🖥️ Terminal task slot, or 🐞 DAP debugger |
 | 7 | Primary Default | Only one profile can hold it; setting it clears the others |
-| 8 | Auto Build | `dotnet` only — prepends `dotnet build <target>` to the pre-launch tasks |
+| 8 | Auto Build | `dotnet` only; builds the selected configuration before launch |
+| 9 | Dotnet Profile | `dotnet` only; Debug (default) or Production |
 
-Navigation: `1`-`8` jump to a field, `j`/`k`/`<Tab>` move, `<Enter>`/`<Space>` edit or cycle, `S` saves, `<Esc>`/`q` cancels.
+Navigation: `1`-`9` jump to a field, `j`/`k`/`<Tab>` move, `<Enter>`/`<Space>` edit or cycle, `S` saves, `<Esc>`/`q` cancels.
 
 ---
 
@@ -78,7 +79,8 @@ Written to `.foxnvim/launch.json` (`.foxlocal/` and `.nvimfox/` are honoured whe
       "pre_launch_tasks": ["bun install", "bun run build"],
       "mode": "debug",
       "is_default": true,
-      "auto_build": false
+      "auto_build": false,
+      "dotnet_profile": "Debug"
     }
   ]
 }
@@ -110,7 +112,7 @@ The profile becomes a shell command handed to the [task runner](tasks.md) (`run_
 | `python` | `python <entry>` |
 | `go` | `go run <entry>` |
 | `php` | `php <entry>` |
-| `dotnet` | `dotnet run --project <entry>` |
+| `dotnet` | `dotnet run --no-launch-profile --configuration <configuration> --project <entry>` |
 | `custom` | the entry point, verbatim |
 
 ---
@@ -141,9 +143,11 @@ If the adapter isn't installed, the launch aborts with the exact fix: `:FoxBunDa
 
 ### .NET
 
-netcoredbg launches a built DLL, so the entry point can be a `.dll`, a `.csproj` or a project directory such as `.`. A directory must contain exactly one `.csproj`; use the project file explicitly when there are several. For a project file or directory, the launcher searches `bin/**/<ProjectName>.dll` and takes the **newest** one. If the assembly name differs from the project name, or you need a specific target framework, build the project separately, point the entry point at the built DLL, and turn off Auto Build.
+netcoredbg launches a built DLL, so the entry point can be a `.dll`, a `.csproj` or a project directory such as `.`. A directory must contain exactly one `.csproj`; use the project file explicitly when there are several. For a project file or directory, the launcher searches `bin/<Debug|Release>/**/<ProjectName>.dll` and takes the **newest** one. If the assembly name differs from the project name, or you need a specific target framework, build the project separately, point the entry point at the built DLL, and turn off Auto Build.
 
-With **Auto Build** on, `dotnet build <target>` is prepended to the pre-launch tasks rather than being a second, separate build pipeline — so a failed build aborts the launch like any other failed pre-task.
+With **Auto Build** on, `dotnet build <target> --configuration <Debug|Release>` is prepended to the pre-launch tasks rather than being a second, separate build pipeline — so a failed build aborts the launch like any other failed pre-task.
+
+The .NET profile uses the Debug build configuration and Development environment by default. Production uses the Release configuration and Production environment. Both terminal and debugger launches set `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT`; terminal launches ignore `launchSettings.json` profiles so they cannot override this choice. Existing profiles default to Debug. An explicit DLL entry is launched as supplied.
 
 Successful pre-launch task output closes automatically and remains available in its task slot; failed output stays open for inspection.
 

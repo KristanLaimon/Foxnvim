@@ -489,6 +489,11 @@ return {
 					-- Debug repl completes from the stopped frame only, never lsp/buffer words.
 					per_filetype = { ["dap-repl"] = { "dap" } },
 					providers = {
+						lsp = {
+							transform_items = function(ctx, items)
+								return require("fox.langs.csharp.msbuild_completion").fix_edits(ctx, items)
+							end,
+						},
 						dap = { name = "DAP", module = "fox.lsp.dap_repl_source", async = true },
 						snippets = {
 							module = "fox.lsp.snippets",

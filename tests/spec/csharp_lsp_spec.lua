@@ -2,6 +2,18 @@ local t = require("fox.lib.foxnvim.test")
 local cs = require("fox.langs.csharp")
 
 t.describe("C# LSP launcher", function()
+	t.it("advertises the project server's completion support to completion clients", function()
+		local initialize = cs.lsp_config.msbuild_project_tools_server.on_init
+		local client = { server_capabilities = {} }
+		initialize(client)
+		t.expect(client.server_capabilities.completionProvider.triggerCharacters[1]).toBe("<")
+		t.expect(client.server_capabilities.completionProvider.resolveProvider).toBe(false)
+		local advertised = { triggerCharacters = { ">" }, resolveProvider = true }
+		client.server_capabilities.completionProvider = advertised
+		initialize(client)
+		t.expect(client.server_capabilities.completionProvider).toBe(advertised)
+	end)
+
 	t.it("uses the same dotnet host for MSBuild discovery and the server", function()
 		local saved_start = vim.lsp.rpc.start
 		local captured

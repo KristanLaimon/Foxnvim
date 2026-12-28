@@ -19,6 +19,22 @@
 
 --- Sources added to blink.cmp: provider name -> definition.
 local sources = {
+	slnx = {
+		name = "Solution",
+		module = "fox.langs.csharp.slnx_completion",
+		score_offset = 100,
+		enabled = function()
+			return vim.fn.expand("%:e"):lower() == "slnx"
+		end,
+	},
+	msbuild_tags = {
+		name = "MSBuild",
+		module = "fox.langs.csharp.msbuild_completion",
+		score_offset = 100,
+		enabled = function()
+			return #vim.lsp.get_clients({ bufnr = 0, name = "msbuild_project_tools_server" }) > 0
+		end,
+	},
 	config_directives = {
 		name = "Config",
 		module = "fox.lsp.config_directives",
