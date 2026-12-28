@@ -111,21 +111,8 @@ function M.context(profile, root)
 		elseif path.is_file(path.join(root, "app.py")) then
 			entry = "app.py"
 		end
-	elseif
-		rt == "dotnet"
-		and (
-			entry == ""
-			or (
-				entry:match("%.cs$") == nil
-				and entry:match("%.csproj$") == nil
-				and entry:match("%.dll$") == nil
-				and not path.is_file(path.join(root, entry))
-			)
-		)
-	then
-		if path.is_file(path.join(root, "Program.cs")) then
-			entry = "Program.cs"
-		end
+	elseif rt == "dotnet" and (entry == "" or entry:match("%.cs$")) then
+		entry = entry == "" and "." or vim.fn.fnamemodify(entry, ":h")
 	end
 
 	local args = profile.args or {}

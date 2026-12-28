@@ -67,32 +67,6 @@ local function generic_servers()
 					completion = {
 						autoCloseTags = true,
 					},
-					fileAssociations = {
-						{
-							systemId = vim.fn.stdpath("config") .. "/config/schemas/xml/msbuild.xsd",
-							pattern = "*.csproj",
-						},
-						{
-							systemId = vim.fn.stdpath("config") .. "/config/schemas/xml/msbuild.xsd",
-							pattern = "*.props",
-						},
-						{
-							systemId = vim.fn.stdpath("config") .. "/config/schemas/xml/msbuild.xsd",
-							pattern = "*.targets",
-						},
-						{
-							systemId = vim.fn.stdpath("config") .. "/config/schemas/xml/msbuild.xsd",
-							pattern = "*.fsproj",
-						},
-						{
-							systemId = vim.fn.stdpath("config") .. "/config/schemas/xml/msbuild.xsd",
-							pattern = "*.vbproj",
-						},
-						{
-							systemId = vim.fn.stdpath("config") .. "/config/schemas/xml/msbuild.xsd",
-							pattern = "*.slnx",
-						},
-					},
 				},
 			},
 		},
@@ -115,11 +89,12 @@ end
 
 vim.filetype.add({
 	extension = {
-		csproj = "xml",
-		fsproj = "xml",
-		vbproj = "xml",
-		props = "xml",
-		targets = "xml",
+		csproj = "msbuild",
+		fsproj = "msbuild",
+		vbproj = "msbuild",
+		props = "msbuild",
+		targets = "msbuild",
+		tasks = "msbuild",
 		slnx = "xml",
 		sln = "sln",
 	},
@@ -131,6 +106,14 @@ vim.filetype.add({
 		[".*%.npmrc.*"] = "dosini",
 		[".*%.sln"] = "sln",
 	},
+})
+
+vim.treesitter.language.register("xml", "msbuild")
+vim.api.nvim_create_autocmd("FileType", {
+	pattern = "msbuild",
+	callback = function(args)
+		vim.bo[args.buf].syntax = "xml"
+	end,
 })
 
 return {

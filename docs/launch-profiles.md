@@ -141,7 +141,7 @@ If the adapter isn't installed, the launch aborts with the exact fix: `:FoxBunDa
 
 ### .NET
 
-netcoredbg launches a built DLL, so the entry point can be a `.dll`, a `.csproj` or a project directory. For the latter two, `find_dotnet_dll()` globs `bin/**/<Name>.dll` and takes the **newest** one. No DLL on disk → the error tells you to enable Auto Build or point the entry point at `bin/Debug/<tfm>/App.dll`.
+netcoredbg launches a built DLL, so the entry point can be a `.dll`, a `.csproj` or a project directory such as `.`. A directory must contain exactly one `.csproj`; use the project file explicitly when there are several. For a project file or directory, the launcher searches `bin/**/<ProjectName>.dll` and takes the **newest** one. If the assembly name differs from the project name, or you need a specific target framework, build the project separately, point the entry point at the built DLL, and turn off Auto Build.
 
 With **Auto Build** on, `dotnet build <target>` is prepended to the pre-launch tasks rather than being a second, separate build pipeline — so a failed build aborts the launch like any other failed pre-task.
 

@@ -152,11 +152,7 @@ function M.detect_project_entry(root)
 		or #vim.fn.globpath(root, "*.csproj", false, true) > 0
 		or #vim.fn.globpath(root, "*.sln", false, true) > 0
 	then
-		local entry = "Program.cs"
-		if path.is_file(path.join(root, "Program.cs")) then
-			entry = "Program.cs"
-		end
-		return "dotnet", entry
+		return "dotnet", "."
 	end
 
 	-- PHP project
@@ -521,7 +517,7 @@ function M.run_profile(profile)
 
 	-- auto_build reuses the pre-launch task runner instead of a second pipeline.
 	if profile.auto_build and (profile.runtime or "node") == "dotnet" then
-		local target = profile.entry_point or ""
+		local target = runtimes.context(profile, M.get_project_root()).entry
 		if target:match("%.dll$") then
 			target = vim.fn.fnamemodify(target, ":h")
 		end
@@ -667,7 +663,7 @@ function M.open_form_editor(root, existing_profile, on_saved)
 			elseif next_rt == "python" and (is_ts_default or profile.entry_point == "") then
 				profile.entry_point = path.is_file(path.join(root, "main.py")) and "main.py" or "app.py"
 			elseif next_rt == "dotnet" and (is_ts_default or profile.entry_point == "") then
-				profile.entry_point = path.is_file(path.join(root, "Program.cs")) and "Program.cs" or "."
+				profile.entry_point = "."
 			elseif next_rt == "php" and (is_ts_default or profile.entry_point == "") then
 				profile.entry_point = path.is_file(path.join(root, "public/index.php")) and "public/index.php" or "index.php"
 			elseif next_rt == "lua" and (is_ts_default or profile.entry_point == "") then

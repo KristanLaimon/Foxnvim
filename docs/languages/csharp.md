@@ -10,13 +10,57 @@ FoxVim provides a full **C#**, **.NET**, and **Blazor** development environment,
 
 | Feature | Tool / Package | Details |
 | :--- | :--- | :--- |
-| **Language Server (LSP)** | `omnisharp`, `lemminx` | `omnisharp` for C# source files; `lemminx` for XML validation in `.csproj`, `.props`, `.targets` |
+| **Language Server (LSP)** | `omnisharp`, MSBuild Project Tools | `omnisharp` for C# source files; MSBuild Project Tools for project files (separately installed) |
 | **Metadata & Decompilation** | Local `fox.langs.csharp.navigation` | Safe "Go to Definition" into external BCL/NuGet assemblies without UI freeze |
 | **Formatters (Conform)** | `csharpier` | Code formatting for `.cs` files |
 | **Treesitter Parsers** | `c_sharp` | Syntax highlighting for C# and Razor/Blazor constructs |
 | **Autocompletion** | `blink.cmp` | IntelliSense completion, Roslyn analyzers, and auto-imports |
 | **Debug Adapter (DAP)** | `netcoredbg` (`coreclr`) | Debug adapter for .NET Core / .NET 8/9, Blazor Server, and CLI apps |
 | **Project Utilities** | `dotnet_creator`, `nuget` | Interactive project template creator and NuGet package search |
+
+---
+
+## MSBuild project IntelliSense
+
+`.csproj`, `.fsproj`, `.vbproj`, `.props`, `.targets` and `.tasks` use the
+[MSBuild Project Tools language server](https://github.com/tintoy/msbuild-project-tools-server).
+It offers project-aware completions, property descriptions and NuGet references.
+Press `Ctrl-Space` to open completion and again to show its documentation; use
+`K` on an existing element for hover information. Documentation and examples
+depend on the server's metadata; custom properties and some SDK properties may
+have no description. The server also documents limitations for dynamic items.
+
+The server is installed separately from the C# bundle. Download the
+[MSBuild Project Tools VSIX](https://open-vsx.org/extension/tintoy/msbuild-project-tools),
+extract it as a ZIP, and copy its `extension/language-server` directory to
+`stdpath('data')/msbuild-project-tools` (run `:echo stdpath('data')` to find
+the data directory). The directory must contain
+`MSBuildProjectTools.LanguageServer.Host.dll`. Install .NET and restart Neovim;
+`:LspInfo` should show `msbuild_project_tools_server` on a project file.
+
+To add Microsoft's documented SDK properties, descriptions and available XML
+examples to the server's local catalog, download the
+[SDK reference Markdown](https://github.com/dotnet/docs/blob/main/docs/core/project-sdk/msbuild-props.md)
+and run the following from the FoxVim directory (replace both paths):
+
+```sh
+python tools/update_msbuild_help.py path/to/language-server/help/properties.json path/to/msbuild-props.md path/to/updated-properties.json
+```
+
+Replace the server's `help/properties.json` with the generated file and restart
+Neovim. The merger preserves existing server entries and adds `net8.0`,
+`net9.0`, `net10.0` and `net11.0` framework choices. Installing or updating the
+server may replace this catalog. The descriptions and examples are adapted from
+[Microsoft's .NET documentation](https://github.com/dotnet/docs), licensed under
+[CC BY 4.0](https://github.com/dotnet/docs/blob/main/LICENSE). The SDK reference
+itself does not cover every MSBuild property; examples are included only where
+the reference provides them. A compatible SDK is still required to build each
+target framework.
+
+For example, `<PublishSingleFile>true</PublishSingleFile>` enables single-file
+publishing. See Microsoft's [.NET SDK property reference](https://learn.microsoft.com/en-us/dotnet/core/project-sdk/msbuild-props)
+and [MSBuild property reference](https://learn.microsoft.com/en-us/visualstudio/msbuild/common-msbuild-project-properties)
+for detailed descriptions and examples.
 
 ---
 

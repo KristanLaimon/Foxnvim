@@ -12,11 +12,20 @@
 local M = {}
 
 --- The lspconfig/mason server name(s) this language owns.
-M.lsp_server = { "omnisharp", "csharp_ls" }
+M.lsp_server = { "omnisharp", "csharp_ls", "msbuild_project_tools_server" }
 
 --- lspconfig server settings, keyed by server name (see M.lsp_server).
 ---@type table<string, vim.lsp.Config>
 M.lsp_config = {
+	msbuild_project_tools_server = {
+		enabled = vim.fn.filereadable(
+			vim.fn.stdpath("data") .. "/msbuild-project-tools/MSBuildProjectTools.LanguageServer.Host.dll"
+		) == 1,
+		cmd = {
+			"dotnet",
+			vim.fn.stdpath("data") .. "/msbuild-project-tools/MSBuildProjectTools.LanguageServer.Host.dll",
+		},
+	},
 	omnisharp = {
 		cmd = function(dispatchers, config)
 			-- OmniSharp scans its process directory unless --source is explicit.
@@ -180,7 +189,14 @@ local function find_dotnet_dll(root, entry)
 	end
 
 	local proj_dir = entry:match("%.csproj$") and vim.fn.fnamemodify(full, ":h") or full
-	local name = entry:match("([^/\\]+)%.csproj$") or vim.fn.fnamemodify(proj_dir, ":t")
+	local name = entry:match("([^/\\]+)%.csproj$")
+	if not name then
+		local projects = vim.fn.globpath(proj_dir, "*.csproj", false, true)
+		if #projects ~= 1 then
+			return nil
+		end
+		name = vim.fn.fnamemodify(projects[1], ":t:r")
+	end
 
 	local newest, newest_time = nil, -1
 	for _, dll in ipairs(vim.fn.glob(proj_dir .. "/bin/**/" .. name .. ".dll", false, true)) do
