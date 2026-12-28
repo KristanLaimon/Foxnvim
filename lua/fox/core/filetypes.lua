@@ -20,6 +20,14 @@ function M.setup()
 	end
 
 	vim.filetype.add({
+		extension = {
+			csproj = "xml",
+			fsproj = "xml",
+			vbproj = "xml",
+			props = "xml",
+			targets = "xml",
+			tasks = "xml",
+		},
 		pattern = {
 			[".*%.blade%.php"] = "blade",
 		},

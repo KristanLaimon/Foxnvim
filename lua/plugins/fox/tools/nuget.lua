@@ -154,6 +154,132 @@ local function add_package_args(csproj, name, version)
 	return args
 end
 
+--- Search the public NuGet.org catalog without blocking the editor.
+function M.search_packages(query, callback)
+	local ok, err = pcall(vim.system, {
+		"curl",
+		"--fail",
+		"--silent",
+		"--show-error",
+		"--max-time",
+		"15",
+		"--get",
+		"--data-urlencode",
+		"q=" .. query,
+		"--data",
+		"take=50&prerelease=false",
+		"https://azuresearch-usnc.nuget.org/query",
+	}, { text = true }, function(result)
+		vim.schedule(function()
+			if result.code ~= 0 then
+				callback(nil, result.stderr ~= "" and result.stderr or "NuGet search failed")
+				return
+			end
+			local decoded, response = pcall(vim.json.decode, result.stdout or "")
+			if not decoded or type(response) ~= "table" or type(response.data) ~= "table" then
+				callback(nil, "Invalid response from NuGet.org")
+				return
+			end
+			callback(response.data)
+		end)
+	end)
+	if not ok then
+		callback(nil, "Could not start curl: " .. tostring(err))
+	end
+end
+
+--- Browse the public catalog. The prompt is the server-side search query.
+function M.show_search(csproj)
+	local pickers = require("telescope.pickers")
+	local finders = require("telescope.finders")
+	local conf = require("telescope.config").values
+	local actions = require("telescope.actions")
+	local action_state = require("telescope.actions.state")
+	local themes = require("telescope.themes")
+	local generation = 0
+	local function finder(packages)
+		return finders.new_table({
+			results = packages,
+			entry_maker = function(package)
+				return {
+					value = package,
+					display = string.format("%s  (%s)", package.id, package.version or "?"),
+					ordinal = package.id,
+				}
+			end,
+		})
+	end
+	pickers
+		.new(
+			themes.get_dropdown({
+				prompt_title = "NuGet.org search (type to search, Enter to install)",
+				results_title = "Packages",
+				width = M.settings.picker_width,
+			}),
+			{
+				finder = finder({}),
+				sorter = conf.generic_sorter({}),
+				attach_mappings = function(prompt_bufnr, map)
+					vim.api.nvim_buf_attach(prompt_bufnr, false, {
+						on_lines = function()
+							generation = generation + 1
+							local current = generation
+							vim.defer_fn(function()
+								if current ~= generation or not vim.api.nvim_buf_is_valid(prompt_bufnr) then
+									return
+								end
+								local query = vim.trim(action_state.get_current_line())
+								local picker = action_state.get_current_picker(prompt_bufnr)
+								picker:refresh(finder({}), { reset_prompt = false })
+								if query == "" then
+									return
+								end
+								M.search_packages(query, function(packages, search_err)
+									if current ~= generation or not vim.api.nvim_buf_is_valid(prompt_bufnr) then
+										return
+									end
+									if not packages then
+										notify(search_err, vim.log.levels.ERROR)
+										return
+									end
+									picker:refresh(finder(packages), { reset_prompt = false })
+								end)
+							end, 350)
+						end,
+					})
+					actions.select_default:replace(function()
+						local selection = action_state.get_selected_entry()
+						if not selection then
+							return
+						end
+						actions.close(prompt_bufnr)
+						vim.schedule(function()
+							vim.ui.input({ prompt = "Version for " .. selection.value.id .. " (blank = latest): " }, function(version)
+								if version == nil then
+									M.show_search(csproj)
+									return
+								end
+								run_dotnet(add_package_args(csproj, selection.value.id, version), function()
+									M.show_picker(csproj)
+								end)
+							end)
+						end)
+					end)
+					local function back()
+						actions.close(prompt_bufnr)
+						vim.schedule(function()
+							M.show_picker(csproj)
+						end)
+					end
+					map("i", "<C-b>", back)
+					map("n", "<C-b>", back)
+					return true
+				end,
+			}
+		)
+		:find()
+end
+
 -- ============================================================================
 -- PICKER
 -- ============================================================================
@@ -177,7 +303,7 @@ function M.show_picker(csproj)
 		.new(
 			themes.get_dropdown({
 				prompt_title = string.format(
-					" 📦 Nuget [%s] (a: Add | u: Update | d: Remove) ",
+					" 📦 Nuget [%s] (a: Search | m: Manual | u: Update | d: Remove) ",
 					vim.fn.fnamemodify(csproj, ":t")
 				),
 				width = M.settings.picker_width,
@@ -218,11 +344,23 @@ function M.show_picker(csproj)
 					map_both("a", "<C-a>", function()
 						actions.close(prompt_bufnr)
 						vim.schedule(function()
+							M.show_search(csproj)
+						end)
+					end)
+
+					map_both("m", "<C-x>", function()
+						actions.close(prompt_bufnr)
+						vim.schedule(function()
 							vim.ui.input({ prompt = "Package name to add: " }, function(name)
-								if not name or name == "" then
+								if not name or vim.trim(name) == "" then
+									refresh()
 									return
 								end
 								vim.ui.input({ prompt = "Version (blank = latest): " }, function(version)
+									if version == nil then
+										refresh()
+										return
+									end
 									run_dotnet(add_package_args(csproj, name, version), refresh)
 								end)
 							end)
@@ -237,6 +375,10 @@ function M.show_picker(csproj)
 						actions.close(prompt_bufnr)
 						vim.schedule(function()
 							vim.ui.input({ prompt = "New version for " .. package.name .. " (blank = latest): " }, function(version)
+								if version == nil then
+									refresh()
+									return
+								end
 								run_dotnet(add_package_args(csproj, package.name, version), refresh)
 							end)
 						end)
@@ -286,9 +428,11 @@ function M.setup()
 		end, { desc = "Open Nuget Package Manager (C# projects only)" })
 	end
 
-	vim.keymap.set("n", M.settings.keys.open, function()
-		vim.cmd("NugetManager")
-	end, { desc = "Nuget Package Manager" })
+	if M.settings.keys.open then
+		vim.keymap.set("n", M.settings.keys.open, function()
+			vim.cmd("NugetManager")
+		end, { desc = "Nuget Package Manager" })
+	end
 end
 
 -- Legacy global kept for user scripts and older keybinds that reference it.

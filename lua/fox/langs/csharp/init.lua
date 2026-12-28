@@ -21,10 +21,29 @@ M.lsp_config = {
 		enabled = vim.fn.filereadable(
 			vim.fn.stdpath("data") .. "/msbuild-project-tools/MSBuildProjectTools.LanguageServer.Host.dll"
 		) == 1,
-		cmd = {
-			"dotnet",
-			vim.fn.stdpath("data") .. "/msbuild-project-tools/MSBuildProjectTools.LanguageServer.Host.dll",
-		},
+		filetypes = { "xml" },
+		root_dir = function(buf, on_dir)
+			local path = vim.api.nvim_buf_get_name(buf)
+			local ext = vim.fn.fnamemodify(path, ":e"):lower()
+			if vim.tbl_contains({ "csproj", "fsproj", "vbproj", "props", "targets", "tasks" }, ext) then
+				on_dir(vim.fs.dirname(path))
+			end
+		end,
+		cmd = function(dispatchers, config)
+			local root = vim.env.DOTNET_ROOT
+			local host = root and vim.fs.joinpath(root, vim.fn.has("win32") == 1 and "dotnet.exe" or "dotnet")
+			if not host or vim.fn.executable(host) ~= 1 then
+				host = vim.fn.exepath("dotnet")
+				if host == "" then
+					host = "dotnet"
+				end
+			end
+			local env = vim.tbl_extend("force", config.cmd_env or {}, { DOTNET_HOST_PATH = host })
+			return vim.lsp.rpc.start({
+				host,
+				vim.fn.stdpath("data") .. "/msbuild-project-tools/MSBuildProjectTools.LanguageServer.Host.dll",
+			}, dispatchers, { cwd = config.cmd_cwd or config.root_dir, env = env, detached = config.detached })
+		end,
 	},
 	omnisharp = {
 		cmd = function(dispatchers, config)

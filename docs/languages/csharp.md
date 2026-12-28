@@ -37,6 +37,11 @@ extract it as a ZIP, and copy its `extension/language-server` directory to
 the data directory). The directory must contain
 `MSBuildProjectTools.LanguageServer.Host.dll`. Install .NET and restart Neovim;
 `:LspInfo` should show `msbuild_project_tools_server` on a project file.
+Project files retain the `xml` filetype and XML highlighting even without the
+server. When `DOTNET_ROOT` points to a .NET installation, the server uses its
+`dotnet` host for both startup and SDK discovery; otherwise it uses `dotnet` on
+`PATH`. It starts in the project file's directory so SDK selection respects
+that directory's `global.json`.
 
 To add Microsoft's documented SDK properties, descriptions and available XML
 examples to the server's local catalog, download the

@@ -86,6 +86,27 @@ foreach ($SettingsPath in $SettingsPaths) {
     $CommentBindings = ""
     $Changed = $false
 
+    # Windows Terminal reserves F11 for fullscreen; unbind it so Neovim receives it.
+    $F11Marker = '// FoxVim F11 passthrough'
+    $F11KeyPattern = '(?i)"keys"\s*:\s*(?:"f11"|\[[^\]]*"f11"[^\]]*\])'
+    if ($Content -notmatch [regex]::Escape($F11Marker)) {
+        if ($Content -match $F11KeyPattern) {
+            Write-Warning "F11 already has an explicit Windows Terminal binding; it was left unchanged."
+        } elseif ($Content -match '"keybindings"\s*:\s*\[') {
+            $F11Entry = "`n        $F11Marker`n        { `"keys`": `"f11`", `"id`": `"unbound`" },"
+            $Content = ([regex]'("keybindings"\s*:\s*\[)').Replace($Content, ('$1' + $F11Entry), 1)
+            $Changed = $true
+        } elseif ($Content -match '"actions"\s*:\s*\[') {
+            $F11Entry = "`n        $F11Marker`n        { `"command`": `"unbound`", `"keys`": `"f11`" },"
+            $Content = ([regex]'("actions"\s*:\s*\[)').Replace($Content, ('$1' + $F11Entry), 1)
+            $Changed = $true
+        } else {
+            $F11Entry = "`n    `"actions`": [`n        $F11Marker`n        { `"command`": `"unbound`", `"keys`": `"f11`" }`n    ],"
+            $Content = ([regex]'^\s*\{').Replace($Content, ('$0' + $F11Entry), 1)
+            $Changed = $true
+        }
+    }
+
     # --- INYECCIÓN Y HIJACK DINÁMICO ---
     foreach ($atajo in $Atajos) {
         $tecla = $atajo.Tecla

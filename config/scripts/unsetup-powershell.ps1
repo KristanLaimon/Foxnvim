@@ -13,6 +13,23 @@ if (Get-Module -Name PSReadLine) {
 
 Write-Host "`n2. Restaurando Windows Terminal (settings.json)..." -ForegroundColor Cyan
 
+# Remove only the F11 rule inserted by setup, including in Preview and unpackaged installs.
+$F11SettingsPaths = @(
+    "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json",
+    "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json",
+    "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json"
+) | Where-Object { Test-Path -LiteralPath $_ }
+$F11Pattern = '(?m)^[ \t]*// FoxVim F11 passthrough\r?\n[ \t]*\{\s*(?:"keys"\s*:\s*"f11"\s*,\s*"id"\s*:\s*"unbound"|"command"\s*:\s*"unbound"\s*,\s*"keys"\s*:\s*"f11")\s*\}\s*,?\r?\n?'
+foreach ($F11SettingsPath in $F11SettingsPaths) {
+    $F11Content = Get-Content -LiteralPath $F11SettingsPath -Raw
+    $F11Cleaned = [regex]::Replace($F11Content, $F11Pattern, '')
+    if ($F11Cleaned -cne $F11Content) {
+        Copy-Item -LiteralPath $F11SettingsPath -Destination "$F11SettingsPath.f11_undo_backup" -Force
+        Set-Content -LiteralPath $F11SettingsPath -Value $F11Cleaned -Encoding UTF8 -NoNewline
+        Write-Host "   Atajo F11 restaurado: $F11SettingsPath" -ForegroundColor Green
+    }
+}
+
 $SettingsPath = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
 $BackupPath = "$SettingsPath.undo_backup"
 

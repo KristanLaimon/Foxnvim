@@ -18,7 +18,8 @@ BASH = shutil.which("sh") if os.name == "nt" else shutil.which("bash")
 
 def load_settings(path):
     # Windows Terminal accepts trailing commas in its JSONC settings.
-    return json.loads(re.sub(r",(\s*[}\]])", r"\1", path.read_text(encoding="utf-8-sig")))
+    text = re.sub(r"(?m)^\s*// FoxVim F11 passthrough\s*$", "", path.read_text(encoding="utf-8-sig"))
+    return json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
 
 
 def windows_setup(modern):
@@ -55,6 +56,8 @@ def windows_setup(modern):
         for _ in range(2):
             run("setup-powershell.ps1", "-ShortcutsOnly")
             current = load_settings(path)
+            f11_entries = [item for item in current["keybindings" if modern else "actions"] if item.get("keys") == "f11"]
+            assert f11_entries == ([{"keys": "f11", "id": "unbound"}] if modern else [{"command": "unbound", "keys": "f11"}]), f11_entries
             assert current["profiles"]["defaults"]["opacity"] == 87
             assert any(action.get("id") == "User.Keep" for action in current["actions"])
             if modern:
@@ -77,6 +80,8 @@ def windows_setup(modern):
         assert list(path.parent.glob("settings.json.backup.*"))
         run("unsetup-powershell.ps1")
         current = load_settings(path)
+        assert "FoxVim F11 passthrough" not in path.read_text(encoding="utf-8-sig")
+        assert all(item.get("keys") != "f11" for item in current["keybindings" if modern else "actions"])
         assert all(item.get("keys") != "ctrl+alt+r" for item in current.get("keybindings", []))
         assert all(item.get("id") != "FoxVim.ProjectReplace" for item in current["actions"])
         assert all(item.get("keys") != "ctrl+alt+r" for item in current["actions"])
@@ -84,6 +89,38 @@ def windows_setup(modern):
             assert all(item.get("keys") != "ctrl+shift+" + key for item in current.get("keybindings", []))
             assert all(item.get("id") != "FoxVim.Mode." + key for item in current["actions"])
             assert all(item.get("keys") != "ctrl+shift+" + key for item in current["actions"])
+
+
+def windows_f11_existing_and_preview():
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        stable = root / "Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json"
+        preview = root / "Packages/Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe/LocalState/settings.json"
+        portable = root / "Microsoft/Windows Terminal/settings.json"
+        for path in (stable, preview, portable):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            settings = {"actions": [], "keybindings": [], "profiles": {"defaults": {}}}
+            if path == stable:
+                settings["keybindings"].append({"keys": "f11", "id": "User.Existing"})
+            if path == portable:
+                del settings["actions"]
+                del settings["keybindings"]
+            path.write_text(json.dumps(settings, indent=4), encoding="utf-8")
+        environment = dict(os.environ, LOCALAPPDATA=temporary)
+        for name, args in (("setup-powershell.ps1", ["-ShortcutsOnly"]), ("unsetup-powershell.ps1", [])):
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPTS / name), *args],
+                env=environment, capture_output=True, text=True,
+            )
+            assert result.returncode == 0, result.stdout + result.stderr
+            assert [item for item in load_settings(stable)["keybindings"] if item.get("keys") == "f11"] == [
+                {"keys": "f11", "id": "User.Existing"}
+            ]
+            for path in (preview, portable):
+                current = load_settings(path)
+                entries = [item for item in current.get("keybindings", current["actions"]) if item.get("keys") == "f11"]
+                entry = {"keys": "f11", "id": "unbound"} if path == preview else {"command": "unbound", "keys": "f11"}
+                assert entries == ([entry] if args else []), entries
 
 
 def kitty_setup(include):
@@ -161,7 +198,8 @@ if __name__ == "__main__":
     if BASH:
         checks += [("Bash " + name, lambda name=name: bash_setup(name)) for name in ("kitty", "alacritty", "wezterm")]
     if shutil.which("powershell.exe"):
-        checks += [("Windows Terminal legacy", lambda: windows_setup(False)), ("Windows Terminal modern", lambda: windows_setup(True))]
+        checks += [("Windows Terminal legacy", lambda: windows_setup(False)), ("Windows Terminal modern", lambda: windows_setup(True)),
+                   ("Windows Terminal F11 existing and alternate paths", windows_f11_existing_and_preview)]
     failed = 0
     for name, check in checks:
         try:

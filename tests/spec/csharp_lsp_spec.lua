@@ -2,6 +2,43 @@ local t = require("fox.lib.foxnvim.test")
 local cs = require("fox.langs.csharp")
 
 t.describe("C# LSP launcher", function()
+	t.it("uses the same dotnet host for MSBuild discovery and the server", function()
+		local saved_start = vim.lsp.rpc.start
+		local captured
+		vim.lsp.rpc.start = function(cmd, dispatchers, options)
+			captured = { cmd = cmd, dispatchers = dispatchers, options = options }
+			return "rpc"
+		end
+		local config = { root_dir = vim.fn.tempname(), cmd_env = { TEST = "1", DOTNET_HOST_PATH = "wrong" } }
+		local ok, result = pcall(cs.lsp_config.msbuild_project_tools_server.cmd, {}, config)
+		vim.lsp.rpc.start = saved_start
+		assert(ok, result)
+		t.expect(result).toBe("rpc")
+		t.expect(captured.options.cwd).toBe(config.root_dir)
+		t.expect(captured.options.env.DOTNET_HOST_PATH).toBe(captured.cmd[1])
+		t.expect(captured.options.env.TEST).toBe("1")
+	end)
+
+	t.it("starts MSBuild only for project files while keeping XML filetypes", function()
+		require("fox.core.filetypes").setup()
+		local project = vim.fn.tempname() .. ".csproj"
+		t.expect(vim.filetype.match({ filename = project })).toBe("xml")
+		local buf = vim.api.nvim_create_buf(false, true)
+		vim.api.nvim_buf_set_name(buf, project)
+		local root
+		cs.lsp_config.msbuild_project_tools_server.root_dir(buf, function(dir)
+			root = dir
+		end)
+		t.expect(root).toBe(vim.fs.dirname(project))
+		vim.api.nvim_buf_set_name(buf, vim.fn.tempname() .. ".xml")
+		root = nil
+		cs.lsp_config.msbuild_project_tools_server.root_dir(buf, function(dir)
+			root = dir
+		end)
+		t.expect(root).toBe(nil)
+		vim.api.nvim_buf_delete(buf, { force = true })
+	end)
+
 	t.it("starts OmniSharp in the detected project rather than the editor directory", function()
 		local saved_start = vim.lsp.rpc.start
 		local saved_resolve = require("fox.lsp.tooling").resolve_command

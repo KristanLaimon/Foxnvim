@@ -226,7 +226,7 @@ Defaults to JetBrainsMono Nerd Font at 14pt, clamped to 6–40. It sets `guifont
 
 ## 📦 Nuget Manager (`nuget.lua`)
 
-`:NugetManager` opens a Telescope picker over the `<PackageReference>` entries of the project's `.csproj`: `a` adds a package, `u` updates the selected one, `d` removes it.
+`:NugetManager` opens a Telescope picker over the `<PackageReference>` entries of the project's `.csproj`. Press `a` (or `Ctrl-a` in insert mode) to search NuGet.org as you type; select a result with Enter and enter a version, or leave it blank for the latest stable version. `Ctrl-b` returns to installed packages. Search requires `curl` and internet access and covers the public NuGet.org catalog; use `m` (`Ctrl-x` in insert mode) to enter a package name manually, including packages from configured private sources. `u` updates the selected package and `d` removes it. Package changes use the `dotnet` CLI.
 
 Every operation shells out to `dotnet add/remove package` rather than editing the XML, so the `.csproj` stays formatted the way the SDK wants it. If the project has no `.csproj`, it says so and does nothing.
 

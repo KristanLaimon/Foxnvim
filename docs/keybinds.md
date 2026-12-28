@@ -42,7 +42,7 @@ For Kitty, run `bash config/scripts/setup-kitty.sh` once after updating FoxVim. 
 
 `:ToggleComment` toggles the current line; `:2,5ToggleComment` toggles a range. The Command Palette also includes **Toggle Comment**.
 
-For Windows Terminal, rerun `config/scripts/setup-powershell.ps1 -ShortcutsOnly` from PowerShell and restart the terminal to forward `Ctrl+Shift+Q/R`, `Ctrl+'` and `Ctrl+Shift+'` to Neovim. `Alt+'` works as the fallback without this setup.
+For Windows Terminal, rerun `config/scripts/setup-powershell.ps1 -ShortcutsOnly` from PowerShell and restart the terminal to forward `Ctrl+Shift+Q/R`, `Ctrl+'`, `Ctrl+Shift+'`, and F11 to Neovim. F11 is released from Windows Terminal's fullscreen shortcut; Alt+Enter still toggles fullscreen. An explicit custom F11 binding is left unchanged. `Alt+'` works as the comment fallback without this setup.
 If Ctrl+' arrives as a plain apostrophe (check with
 `:lua print(vim.fn.keytrans(vim.fn.getcharstr()))`), the terminal must send a
 distinct sequence. For US-International layouts, include the `dead_acute` key.
