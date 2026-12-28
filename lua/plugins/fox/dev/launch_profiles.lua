@@ -447,7 +447,7 @@ function M.run_pre_launch_tasks(tasks_list, callback)
 			end
 			idx = idx + 1
 			run_next()
-		end)
+		end, nil, { close_on_success = true })
 	end
 
 	run_next()

@@ -10,7 +10,7 @@
 --      without losing its scrollback.
 --
 -- KEYBINDS (see M.settings.keys to change them)
---   <C-S-t>          Task menu (Telescope)          <F5>  Run default task
+--   <C-S-t>          Task menu (Telescope)          <C-S-a> Run default task
 --   <F6>             Task menu                      <C-i> Toggle last task output
 --   <C-A-S-1..4>     Toggle task output slot 1..4
 --
@@ -82,7 +82,7 @@ M.settings = {
 		--- Open the task menu. Bound in normal, insert, visual and terminal mode.
 		menu = { "<C-S-t>", "<C-S-T>", "<leader>tm" },
 		--- Run the default task, falling back to launch profile or menu.
-		run_default = { "<C-S-a>", "<C-S-A>", "<C-A>", "<F5>" },
+		run_default = { "<C-S-a>", "<C-S-A>", "<C-A>" },
 		--- Open the task menu (function-key alternative).
 		menu_fkey = "<F6>",
 		--- Toggle the most recently used task output.
@@ -726,14 +726,26 @@ local function run_step_sequence(step_idx, steps, root, origin_win, task_name, s
 			end
 
 			finish_and_arm_dismiss()
-			notify(
-				string.format(
-					"✅ Task chain '%s' (%d/%d steps) finished successfully. Press <Enter> to close.",
-					task_name or "Chain",
-					total,
-					total
+			if opts.close_on_success then
+				if vim.api.nvim_win_is_valid(win) then
+					vim.api.nvim_win_close(win, true)
+				end
+				if M.slots[slot] and M.slots[slot].win == win then
+					M.slots[slot].win = nil
+				end
+				if origin_win and vim.api.nvim_win_is_valid(origin_win) then
+					vim.api.nvim_set_current_win(origin_win)
+				end
+			else
+				notify(
+					string.format(
+						"✅ Task chain '%s' (%d/%d steps) finished successfully. Press <Enter> to close.",
+						task_name or "Chain",
+						total,
+						total
+					)
 				)
-			)
+			end
 			if opts.on_done then
 				opts.on_done(0)
 			end
@@ -854,12 +866,16 @@ end
 --- @param env table|nil Extra environment variables.
 --- @param on_exit function|nil Called with the exit code when the task ends.
 --- @param task_name string|nil Display name; derived from `cmd` when omitted.
-function M.run_custom_command(cmd, env, on_exit, task_name)
+function M.run_custom_command(cmd, env, on_exit, task_name, opts)
 	local name = task_name
 	if not name and type(cmd) == "string" then
 		name = cmd:match("(%S+%.foxnvim)") or cmd:match("(%S+%.%w+)$") or vim.fn.fnamemodify(cmd, ":t")
 	end
-	M.run_task_item({ name = name or "Custom Task", cmd = cmd }, nil, { env = env, on_done = on_exit })
+	M.run_task_item({ name = name or "Custom Task", cmd = cmd }, nil, {
+		env = env,
+		on_done = on_exit,
+		close_on_success = opts and opts.close_on_success,
+	})
 end
 
 --- Stops the job in a slot, if any.

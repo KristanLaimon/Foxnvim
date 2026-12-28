@@ -84,7 +84,7 @@ describe("local DAP virtual text", function()
 			expect(mark[4].virt_text[1][1]).toBe("  -- x = 1")
 			expect(mark[4].virt_text[1][2]).toBe("NvimDapVirtualText")
 			expect(mark[4].virt_text_pos ~= "inline").toBe(true)
-			expect(mark[4].virt_text_win_col).toBe(80)
+			expect(mark[4].virt_text_win_col).toBeNil()
 		end
 	end)
 
@@ -94,7 +94,7 @@ describe("local DAP virtual text", function()
 		fire("after", "variables")
 		local mark = marks()[1]
 		expect(mark[4].virt_text[1][1]).toBe("  -- x = local")
-		expect(mark[4].virt_text_win_col > 110).toBe(true)
+		expect(mark[4].virt_text_pos).toBe("eol")
 	end)
 
 	it("collapses whitespace and truncates values without splitting Unicode characters", function()

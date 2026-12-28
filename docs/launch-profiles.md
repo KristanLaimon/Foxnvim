@@ -145,6 +145,8 @@ netcoredbg launches a built DLL, so the entry point can be a `.dll`, a `.csproj`
 
 With **Auto Build** on, `dotnet build <target>` is prepended to the pre-launch tasks rather than being a second, separate build pipeline — so a failed build aborts the launch like any other failed pre-task.
 
+Successful pre-launch task output closes automatically and remains available in its task slot; failed output stays open for inspection.
+
 ---
 
 ## 🌐 Dev Server Bridge (`plugins.fox.dev.dev_server`)

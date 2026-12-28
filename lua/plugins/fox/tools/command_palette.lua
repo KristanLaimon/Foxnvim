@@ -473,6 +473,11 @@ M.commands = {
 
 	-- --------------------------------------------------------------------------
 	-- 🐞 Debugging & Breakpoints
+	{ name = "Debug: Continue", cmd = "DapContinue", category = "Debug" },
+	{ name = "Debug: Step Over", cmd = "DapStepOver", category = "Debug" },
+	{ name = "Debug: Step Into", cmd = "DapStepInto", category = "Debug" },
+	{ name = "Debug: Step Out", cmd = "DapStepOut", category = "Debug" },
+	{ name = "Debug: Stop", cmd = "DapTerminate", category = "Debug" },
 	-- --------------------------------------------------------------------------
 	{ name = "🐾 Enable/Disable Breakpoint (Cursor)", cmd = "DapBreakpointToggleEnabled", category = "Debug" },
 	{ name = "✅ Enable All Breakpoints", cmd = "DapBreakpointsEnableAll", category = "Debug" },

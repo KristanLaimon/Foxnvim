@@ -277,7 +277,7 @@ misbehaviour:
 | **UI open timing** | Opened on `launch`/`attach`, not on `event_initialized`, so a session that never reaches "initialized" is still visible instead of failing invisibly |
 | **`switchbuf`** | Forced to `useopen,usevisible,uselast`. nvim 0.12 defaults to `uselast`, which only reuses the current window when its `buftype` is `""` — stop with focus in the console and the source lands in `winnr('#')` instead of the code window |
 | **ANSI output (local)** | nvim-dap writes adapter `output` events as plain text, so runtimes that colorize (Bun, anything with `FORCE_COLOR`) show literal `[0m[33m1[0m`. `fox.dap.ansi` turns fragmented ANSI escapes back into highlights (16/256/RGB colors and text styles), preserving the DAP prompt and clearing state with the output buffer, applied globally to `dap-repl` and `dapui_console` |
-| **Virtual text** | IntelliJ-style: values at end-of-line, floored at column 80, so code is never pushed right (the plugin's `inline` default shifts the rest of the line). Values truncated at 60 chars, linked to `Comment` so only what changed on this step stands out |
+| **Virtual text** | Values appear immediately after the source line without shifting code. Values are truncated at 60 characters and linked to `Comment`, so only what changed on this step stands out |
 | **`fox_prefer_disk_source`** | js-debug returns a non-zero `sourceReference` for scripts Node ran through in-memory TypeScript stripping, even though the file exists on disk. `source_to_bufnr` checks `sourceReference` before `path`, so nvim-dap opens `dap-src://…` with adapter-served content: a duplicate buffer, no breakpoint signs, junk in the bufferline. A `before.stackTrace` listener zeroes the ref when the path is readable, sending it back to the real file |
 | **`fox_jump_on_pause`** | nvim-dap only jumps to the stopped frame when `reason ~= "pause" or allThreadsStopped`. js-debug always reports `allThreadsStopped = false`, so a `debugger` statement, pause-on-entry or the pause button leaves the session stopped with no source buffer and no cursor move. This listener fetches the top frame and jumps for it |
 | **Signs & highlights** | 🦊 breakpoint, 🔶 conditional, 💬 logpoint, ⭕ rejected, 🟡 stopped — see [Breakpoints](breakpoints.md). The highlight groups are re-applied on `ColorScheme`, since `:colorscheme` clears user-defined groups |
@@ -291,10 +291,14 @@ asks the **debug adapter** instead, so the menu only holds what exists in the cu
 - Enabled only while `dap.session()` is live; triggers on `.`, `[`, `"`, `'`.
 - If the adapter advertises `supportsCompletionsRequest`, it sends a `completions` request for
   the current frame and maps `targets` to items.
-- If it doesn't, it falls back to `scopes` → `variables` and lists the frame's variables, with
-  each value squashed to one line as the item detail.
+- If it doesn't, it lists the frame's variables, or evaluates a typed object expression and
+  lists its members, with each value squashed to one line as the item detail.
 - nvim-dap prefixes repl lines with `dap> `; that prefix is stripped before the text reaches
   the adapter, otherwise every completion is computed against the wrong column.
+
+In normal mode, press Enter on a previous expandable REPL result to open it in a larger
+popup; Enter expands its fields, and `q` or Escape closes it. Enter while typing still
+submits the expression.
 
 ---
 

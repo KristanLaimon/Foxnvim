@@ -85,14 +85,9 @@ local function render(buf, frame, baseline)
 		end
 	end)
 	for row, chunks in pairs(rows) do
-		local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
-		local width = vim.api.nvim_buf_call(buf, function()
-			return vim.fn.strdisplaywidth(line)
-		end)
 		vim.api.nvim_buf_set_extmark(buf, namespace, row, 0, {
 			virt_text = chunks,
 			virt_text_pos = "eol",
-			virt_text_win_col = math.max(80, width + 1),
 			hl_mode = "combine",
 		})
 	end

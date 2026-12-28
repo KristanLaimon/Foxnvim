@@ -9,8 +9,7 @@
 --
 -- TWO STRATEGIES
 --   1. Adapters advertising `supportsCompletionsRequest` answer directly.
---   2. Everything else: list the variables of the frame's scopes, which is the
---      best approximation available.
+--   2. Other adapters: list scope variables or evaluate an object and list its members.
 --
 -- WIRING
 --   Registered as a blink.cmp source in lua/plugins/lsp/lsp.lua.
@@ -79,6 +78,25 @@ function M.get_completions(_self, ctx, callback)
 				}
 			end
 			done(items)
+		end)
+		return
+	end
+
+	-- Adapters without completion support can still expose object members via evaluate.
+	local object = text:match("([%a_][%w_%.]*)%.[%w_]*$")
+	if object then
+		s:request("evaluate", { expression = object, frameId = frame.id, context = "watch" }, function(err, resp)
+			local reference = not err and resp and resp.variablesReference
+			if not reference or reference == 0 then
+				return done({})
+			end
+			s:request("variables", { variablesReference = reference }, function(verr, vresp)
+				local items = {}
+				for _, v in ipairs((not verr and vresp and vresp.variables) or {}) do
+					items[#items + 1] = { label = v.name, kind = kind.Variable, detail = (v.value or ""):gsub("%s+", " ") }
+				end
+				done(items)
+			end)
 		end)
 		return
 	end

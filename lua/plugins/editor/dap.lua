@@ -40,10 +40,6 @@ return {
 			"DapVirtualTextForceRefresh",
 		},
 		keys = {
-			{ "<F5>", desc = "Debug: Start/Continue" },
-			{ "<F10>", desc = "Debug: Step Over" },
-			{ "<F11>", desc = "Debug: Step Into" },
-			{ "<F12>", desc = "Debug: Step Out" },
 			{ "<C-b>", desc = "Toggle Breakpoint" },
 		},
 		dependencies = {
@@ -150,6 +146,7 @@ return {
 
 			-- All adapters share ANSI highlighting in the REPL and UI console.
 			require("fox.dap.ansi").setup()
+			require("fox.dap.repl_inspect").setup()
 
 			require("fox.dap.virtual_text").setup(dap)
 
