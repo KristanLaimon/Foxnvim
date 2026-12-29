@@ -2,6 +2,8 @@
 -- FOX PLUGIN: Git Center -- Modals (Diff, Log, Branch)
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local lazy_req = require("fox.core.lazy_require")
 local ui = lazy_req("fox.core.ui")
 local diff = lazy_req("fox.git.diff")
@@ -469,7 +471,7 @@ function M.open_commit_log_modal(target_cwd, initial_row)
 		end
 	end
 
-	local left_win = vim.api.nvim_open_win(left_buf, true, {
+	local left_win = DesktopEnvironment.open_window(left_buf, true, {
 		relative = "editor",
 		width = left_w,
 		height = tot_h,
@@ -488,7 +490,7 @@ function M.open_commit_log_modal(target_cwd, initial_row)
 	vim.bo[right_buf].bufhidden = "wipe"
 	vim.bo[right_buf].swapfile = false
 
-	local right_win = vim.api.nvim_open_win(right_buf, false, {
+	local right_win = DesktopEnvironment.open_window(right_buf, false, {
 		relative = "editor",
 		width = right_w,
 		height = tot_h,
@@ -661,7 +663,7 @@ function M.open_commit_log_modal(target_cwd, initial_row)
 		end
 	end
 
-	local augroup = vim.api.nvim_create_augroup("FoxGitLogModalPreview", { clear = true })
+	local augroup = require("fox.core.desktop_environment").augroup("FoxGitLogModalPreview")
 
 	vim.api.nvim_create_autocmd("CursorMoved", {
 		group = augroup,
@@ -701,14 +703,14 @@ function M.open_commit_log_modal(target_cwd, initial_row)
 		left_w = math.floor(total_w * config.current_left_ratio)
 		right_w = total_w - left_w - 2
 
-		vim.api.nvim_win_set_config(left_win, {
+		DesktopEnvironment.update_window(left_win, {
 			relative = "editor",
 			width = left_w,
 			height = total_h,
 			row = start_r,
 			col = start_c,
 		})
-		vim.api.nvim_win_set_config(right_win, {
+		DesktopEnvironment.update_window(right_win, {
 			relative = "editor",
 			width = right_w,
 			height = total_h,
@@ -1006,7 +1008,7 @@ function M.open_diff_modal(target_file, target_type, target_cwd, commit_hash, in
 	local z_index = require("fox.core.z_index")
 	local diff_z = z_index.next_zindex("git_center_diff", { parent = "git_center", offset = 40 })
 
-	local left_win = vim.api.nvim_open_win(left_buf, true, {
+	local left_win = DesktopEnvironment.open_window(left_buf, true, {
 		relative = "editor",
 		width = left_width,
 		height = tot_h,
@@ -1019,7 +1021,7 @@ function M.open_diff_modal(target_file, target_type, target_cwd, commit_hash, in
 		title_pos = "center",
 	})
 
-	local right_win = vim.api.nvim_open_win(right_buf, false, {
+	local right_win = DesktopEnvironment.open_window(right_buf, false, {
 		relative = "editor",
 		width = right_width,
 		height = tot_h,
@@ -1054,11 +1056,11 @@ function M.open_diff_modal(target_file, target_type, target_cwd, commit_hash, in
 		local label = (item.commit_hash or hash) and ("📌 Commit " .. (item.commit_hash or hash):sub(1, 7))
 			or (item.type == "staged" and "🟢 Staged" or (item.type == "unstaged" and "🔴 Unstaged" or "❓ Untracked"))
 
-		pcall(vim.api.nvim_win_set_config, left_win, {
+		pcall(DesktopEnvironment.update_window, left_win, {
 			title = string.format(" 🔴 BEFORE (%d/%d): %s [%s] │ [Ctrl+h/l]: Focus ", index, #files, item.file, label),
 			title_pos = "center",
 		})
-		pcall(vim.api.nvim_win_set_config, right_win, {
+		pcall(DesktopEnvironment.update_window, right_win, {
 			title = string.format(
 				" 🟢 AFTER (%d/%d): %s │ [<C-S-g>]: Cache │ [q/Esc]: Close │ [Tab/S-Tab]: Switch File ",
 				index,
@@ -1172,14 +1174,14 @@ function M.open_diff_modal(target_file, target_type, target_cwd, commit_hash, in
 		left_width = math.floor(total_w * config.current_left_ratio)
 		right_width = total_w - left_width - 2
 
-		pcall(vim.api.nvim_win_set_config, left_win, {
+		pcall(DesktopEnvironment.update_window, left_win, {
 			relative = "editor",
 			width = left_width,
 			height = total_h,
 			row = resized_row,
 			col = resized_col,
 		})
-		pcall(vim.api.nvim_win_set_config, right_win, {
+		pcall(DesktopEnvironment.update_window, right_win, {
 			relative = "editor",
 			width = right_width,
 			height = total_h,

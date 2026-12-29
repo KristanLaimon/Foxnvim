@@ -1,3 +1,5 @@
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = {}
 
 function M.open()
@@ -15,7 +17,7 @@ function M.open()
 	vim.bo[buf].bufhidden = "wipe"
 	local width = math.max(1, math.floor(vim.o.columns * 0.8))
 	local height = math.max(1, math.floor(vim.o.lines * 0.7))
-	local win = vim.api.nvim_open_win(buf, true, {
+	local win = DesktopEnvironment.open_window(buf, true, {
 		relative = "editor",
 		row = math.max(0, math.floor((vim.o.lines - height) / 2) - 1),
 		col = math.max(0, math.floor((vim.o.columns - width) / 2) - 1),
@@ -31,7 +33,7 @@ function M.open()
 	for _, key in ipairs({ "q", "<Esc>" }) do
 		vim.keymap.set("n", key, function()
 			if vim.api.nvim_win_is_valid(win) then
-				vim.api.nvim_win_close(win, true)
+				DesktopEnvironment.close_window(win, true)
 			end
 		end, opts)
 	end

@@ -436,18 +436,16 @@ local function badge(width)
 	if size > width then
 		return "", 0
 	end
-	local pages = vim.api.nvim_list_tabpages()
+	local pages = require("fox.core.desktop_environment").active_tabs()
 	if #pages > 1 then
 		for index, page in ipairs(pages) do
-			local root = vim.t[page].fox_query_root
-			local query = package.loaded["fox.query"]
-			local parked = root and query and query.states and query.states[root] and query.states[root].parked
+			local tab_number = vim.api.nvim_tabpage_get_number(page)
 			local label = " [" .. index .. "] "
 			local length = vim.fn.strdisplaywidth(label)
-			if not parked and size + length <= width then
+			if size + length <= width then
 				local group = page == vim.api.nvim_get_current_tabpage() and "BufferLineBufferSelected"
 					or "BufferLineBackground"
-				result[#result + 1] = hl(group) .. "%" .. index .. "T" .. label .. "%T"
+				result[#result + 1] = hl(group) .. "%" .. tab_number .. "T" .. label .. "%T"
 				size = size + length
 			end
 		end

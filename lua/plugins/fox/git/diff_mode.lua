@@ -33,67 +33,84 @@ local project = lazy_req("fox.core.project")
 local z_index = lazy_req("fox.core.z_index")
 local review = lazy_req("plugins.fox.git.review")
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
 local M = {}
 
 M.namespace = vim.api.nvim_create_namespace("fox_git_diff_mode")
 M.files_namespace = vim.api.nvim_create_namespace("fox_git_diff_mode_files")
 
 --- Internal state
-M.state = {
-	is_active = false,
-	mode = "same_branch", -- "same_branch" | "between_branches"
-	rendering = "classic", -- "classic" | "side_by_side"
-	commits_behind = 0, -- 0 for worktree vs HEAD, or N >= 1 for HEAD~N
-	include_worktree = true, -- true to include staged & unstaged changes
-	base_ref = "HEAD",
-	target_ref = "WORKTREE", -- "WORKTREE" | "HEAD" | commit SHA / branch
-	custom_commits = false,
-	cwd = nil,
-	files = {}, -- array of { file = string, status = string, raw_status = string }
-	selected_file_idx = 1,
-	active_file = nil,
+local panel_state = DesktopEnvironment.scoped({
+	value = {
+		is_active = false,
+		mode = "same_branch", -- "same_branch" | "between_branches"
+		rendering = "classic", -- "classic" | "side_by_side"
+		commits_behind = 0, -- 0 for worktree vs HEAD, or N >= 1 for HEAD~N
+		include_worktree = true, -- true to include staged & unstaged changes
+		base_ref = "HEAD",
+		target_ref = "WORKTREE", -- "WORKTREE" | "HEAD" | commit SHA / branch
+		custom_commits = false,
+		cwd = nil,
+		files = {}, -- array of { file = string, status = string, raw_status = string }
+		selected_file_idx = 1,
+		active_file = nil,
 
-	-- Sidebar file list window
-	file_list_win = nil,
-	file_list_buf = nil,
+		-- Sidebar file list window
+		file_list_win = nil,
+		file_list_buf = nil,
 
-	-- Dual split windows for between_branches
-	dual_left_win = nil,
-	dual_left_buf = nil,
-	dual_right_win = nil,
-	dual_right_buf = nil,
+		-- Dual split windows for between_branches
+		dual_left_win = nil,
+		dual_left_buf = nil,
+		dual_right_win = nil,
+		dual_right_buf = nil,
 
-	-- Editor window & previous layout
-	editor_win = nil,
-	prev_win = nil,
-	prev_buf = nil,
+		-- Editor window & previous layout
+		editor_win = nil,
+		prev_win = nil,
+		prev_buf = nil,
 
-	-- Line modifications in active file for jumping
-	current_modifications = {},
+		-- Line modifications in active file for jumping
+		current_modifications = {},
 
-	-- Blame author column (only exists while diff mode is active)
-	show_blame = true,
-	blame_left_linenos = nil,
-	blame_right_linenos = nil,
+		-- Blame author column (only exists while diff mode is active)
+		show_blame = true,
+		blame_left_linenos = nil,
+		blame_right_linenos = nil,
 
-	-- Diff statistics
-	stats = nil,
-	current_mod_idx = 0,
-	change_counts = nil,
-}
+		-- Diff statistics
+		stats = nil,
+		current_mod_idx = 0,
+		change_counts = nil,
+	},
+})
+setmetatable(M, {
+	__index = function(_, key)
+		if key == "state" then
+			return panel_state().value
+		end
+	end,
+	__newindex = function(self, key, value)
+		if key == "state" then
+			panel_state().value = value
+		else
+			rawset(self, key, value)
+		end
+	end,
+})
 
 local EMPTY_TREE_SHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
 local render_file_list = nil
-local code_maps = {}
+local diff_state = DesktopEnvironment.scoped({ code_maps = {} })
 
 local function set_code_toggles(buf)
-	if code_maps[buf] then
+	if diff_state().code_maps[buf] then
 		return
 	end
-	code_maps[buf] = {}
+	diff_state().code_maps[buf] = {}
 	for _, key in ipairs({ "B", "s", "\\c", "\\e", "\\s", "\\d", "\\[", "\\]" }) do
-		code_maps[buf][key] = vim.api.nvim_buf_call(buf, function()
+		diff_state().code_maps[buf][key] = vim.api.nvim_buf_call(buf, function()
 			return vim.fn.maparg(key, "n", false, true)
 		end)
 	end
@@ -373,12 +390,12 @@ local function get_valid_editor_win()
 	local cur_win = vim.api.nvim_get_current_win()
 	local new_win
 	if cur_win == M.state.file_list_win and vim.api.nvim_win_is_valid(M.state.file_list_win) then
-		new_win = vim.api.nvim_open_win(vim.api.nvim_create_buf(true, false), true, {
+		new_win = DesktopEnvironment.open_window(vim.api.nvim_create_buf(true, false), true, {
 			win = M.state.file_list_win,
 			split = "left",
 		})
 	else
-		new_win = vim.api.nvim_open_win(vim.api.nvim_create_buf(true, false), true, {
+		new_win = DesktopEnvironment.open_window(vim.api.nvim_create_buf(true, false), true, {
 			win = -1,
 			split = "left",
 		})
@@ -1522,7 +1539,7 @@ function M.open_file_list_window(files, selected_idx)
 	vim.bo[buf].filetype = "fox_diff_sidebar"
 	vim.bo[buf].modifiable = false
 
-	local win = vim.api.nvim_open_win(buf, false, {
+	local win = DesktopEnvironment.open_window(buf, false, {
 		win = -1,
 		split = "right",
 		width = width,
@@ -1953,13 +1970,16 @@ function M.start_same_branch(opts)
 	M.state.files = M.get_changed_files(M.state.base_ref, M.state.target_ref, cwd)
 
 	-- External file openers (including Neo-tree) must keep the active diff in sync.
-	if M._augroup then
-		pcall(vim.api.nvim_del_augroup_by_id, M._augroup)
+	if diff_state().augroup then
+		pcall(vim.api.nvim_del_augroup_by_id, diff_state().augroup)
 	end
-	M._augroup = vim.api.nvim_create_augroup("fox_git_diff_mode_active", { clear = true })
+	diff_state().augroup = DesktopEnvironment.augroup("fox_git_diff_mode_active")
 	vim.api.nvim_create_autocmd({ "BufWritePost", "BufEnter", "BufWinEnter" }, {
-		group = M._augroup,
+		group = diff_state().augroup,
 		callback = function(args)
+			if diff_state().augroup ~= args.group then
+				return
+			end
 			local win = vim.api.nvim_get_current_win()
 			if M.state.rendering == "side_by_side" or not is_valid_editor_win(win) or vim.bo[args.buf].buftype ~= "" then
 				return
@@ -2054,7 +2074,7 @@ function M.open_file_between_branches(file_path, opts)
 		M.state.dual_left_win = editor_win
 		M.state.dual_previous_winbar = vim.wo[editor_win].winbar
 		local right_buf = vim.api.nvim_create_buf(false, true)
-		local right_win = vim.api.nvim_open_win(right_buf, false, {
+		local right_win = DesktopEnvironment.open_window(right_buf, false, {
 			win = editor_win,
 			split = "right",
 		})
@@ -2277,7 +2297,7 @@ function M.close(opts)
 	is_closing = true
 
 	local status, err = pcall(function()
-		for buf, mappings in pairs(code_maps) do
+		for buf, mappings in pairs(diff_state().code_maps) do
 			if vim.api.nvim_buf_is_valid(buf) then
 				vim.api.nvim_buf_call(buf, function()
 					for key, mapping in pairs(mappings) do
@@ -2289,7 +2309,7 @@ function M.close(opts)
 				end)
 			end
 		end
-		code_maps = {}
+		diff_state().code_maps = {}
 		local is_between_branches = (M.state.mode == "between_branches")
 			or (M.state.dual_left_win ~= nil)
 			or (M.state.dual_right_win ~= nil)
@@ -2309,9 +2329,9 @@ function M.close(opts)
 		end
 
 		-- Delete live diff autocmd group
-		if M._augroup then
-			pcall(vim.api.nvim_del_augroup_by_id, M._augroup)
-			M._augroup = nil
+		if diff_state().augroup then
+			pcall(vim.api.nvim_del_augroup_by_id, diff_state().augroup)
+			diff_state().augroup = nil
 		end
 
 		-- Clear diff highlights & extmarks from ALL open buffers in Neovim
@@ -2517,7 +2537,7 @@ function M.open_branch_selector_modal(cwd)
 	vim.bo[left_buf].bufhidden = "wipe"
 	vim.api.nvim_buf_set_lines(left_buf, 0, -1, false, lines)
 
-	local left_win = vim.api.nvim_open_win(left_buf, true, {
+	local left_win = DesktopEnvironment.open_window(left_buf, true, {
 		relative = "editor",
 		width = menu_w,
 		height = menu_h,
@@ -2537,7 +2557,7 @@ function M.open_branch_selector_modal(cwd)
 	vim.bo[right_buf].bufhidden = "wipe"
 	vim.api.nvim_buf_set_lines(right_buf, 0, -1, false, lines)
 
-	local right_win = vim.api.nvim_open_win(right_buf, false, {
+	local right_win = DesktopEnvironment.open_window(right_buf, false, {
 		relative = "editor",
 		width = menu_w,
 		height = menu_h,

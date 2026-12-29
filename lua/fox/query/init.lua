@@ -1,4 +1,12 @@
-local M = { states = {} }
+local DesktopEnvironment = require("fox.core.desktop_environment")
+local query_states = DesktopEnvironment.scoped({})
+local M = setmetatable({}, {
+	__index = function(_, key)
+		if key == "states" then
+			return query_states()
+		end
+	end,
+})
 local storage = require("fox.query.storage")
 local sql = require("fox.query.sql")
 local render = require("fox.query.render")
@@ -30,6 +38,7 @@ function M.state(root)
 		end
 		M.states[root] = {
 			root = root,
+			desktop = DesktopEnvironment.current(),
 			view = "standard",
 			metadata = { tables = {}, relations = {} },
 			consoles = {},
@@ -57,7 +66,8 @@ local function run_state(state)
 end
 
 local function owns_state(state)
-	return M.states[state.root] == (state.workspace or state)
+	local workspace = state.workspace or state
+	return query_states(workspace.desktop)[state.root] == workspace
 end
 
 local function query_keys(buf)
@@ -266,7 +276,7 @@ function M.select(items, opts, callback)
 		end
 		resolved = true
 		if valid(win, "win") and vim.api.nvim_win_get_buf(win) == buf then
-			vim.api.nvim_win_close(win, true)
+			DesktopEnvironment.close_window(win, true)
 		end
 		callback(item, index)
 	end
@@ -577,7 +587,7 @@ function M.draw_parameters(state, focus)
 		if valid(state.parameters_win, "win") then
 			-- Keep equalalways from redistributing heights outside the Parameters column.
 			vim._with({ o = { eadirection = "hor" } }, function()
-				vim.api.nvim_win_close(state.parameters_win, true)
+				DesktopEnvironment.close_window(state.parameters_win, true)
 			end)
 		end
 		state.parameters_win, state.parameters_statement = nil, nil
@@ -636,7 +646,7 @@ function M.draw_parameters(state, focus)
 	if not valid(state.parameters_win, "win") then
 		local anchor = valid(state.side_win, "win") and state.side_win or state.sql_win
 		vim._with({ o = { eadirection = "hor" } }, function()
-			state.parameters_win = vim.api.nvim_open_win(buf, false, {
+			state.parameters_win = DesktopEnvironment.open_window(buf, false, {
 				split = "below",
 				win = anchor,
 				height = math.max(3, math.floor(vim.api.nvim_win_get_height(anchor) * 0.5)),
@@ -982,7 +992,7 @@ function M.inspect(item, state)
 				end
 				for _, inspector in ipairs(vim.tbl_keys(state.inspectors)) do
 					if valid(inspector, "win") then
-						vim.api.nvim_win_close(inspector, true)
+						DesktopEnvironment.close_window(inspector, true)
 					end
 				end
 			end)
@@ -990,7 +1000,7 @@ function M.inspect(item, state)
 	})
 	local function close()
 		if valid(win, "win") then
-			vim.api.nvim_win_close(win, true)
+			DesktopEnvironment.close_window(win, true)
 		end
 		if valid(previous, "win") then
 			vim.api.nvim_set_current_win(previous)
@@ -1042,20 +1052,19 @@ function M.hide(state)
 				notify("Could not save Query layout: " .. tostring(err), vim.log.levels.WARN)
 			end
 		end
-		local current = vim.api.nvim_get_current_tabpage()
-		vim.api.nvim_set_current_tabpage(state.tab)
-		vim.cmd("tabclose")
+		local was_current = vim.api.nvim_get_current_tabpage() == state.tab
+		vim.cmd.tabclose({ range = { vim.api.nvim_tabpage_get_number(state.tab) } })
 		state.tab, state.sql_win, state.side_win, state.result_win, state.activity_win = nil, nil, nil, nil, nil
 		state.connections_win, state.queries_win = nil, nil
 		state.parameters_win, state.parameters_statement = nil, nil
-		if current ~= state.tab and valid(state.editor_tab, "tab") then
+		if was_current and valid(state.editor_tab, "tab") then
 			vim.api.nvim_set_current_tabpage(state.editor_tab)
 			if valid(state.editor_win, "win") and vim.api.nvim_win_get_tabpage(state.editor_win) == state.editor_tab then
 				vim.api.nvim_set_current_win(state.editor_win)
 			end
 		end
 	end
-	state.mode, state.parked = "editor", nil
+	state.mode = "editor"
 	M.privacy_leave(state)
 end
 
@@ -1068,7 +1077,7 @@ function M.show(view)
 	end
 	if valid(state.tab, "tab") then
 		if not view or view == state.view then
-			state.mode, state.parked = "query", nil
+			state.mode = "query"
 			M.privacy_enter(state)
 			vim.api.nvim_set_current_tabpage(state.tab)
 			return
@@ -1139,7 +1148,7 @@ function M.show(view)
 			vim.api.nvim_win_set_buf(state.queries_win, panel(state, "queries_buf"))
 			vim.api.nvim_win_set_width(state.queries_win, math.max(12, math.floor(vim.o.columns * sizes.connections)))
 			vim.wo[state.queries_win].wrap = false
-			state.connections_win = vim.api.nvim_open_win(panel(state, "connections_buf"), true, {
+			state.connections_win = DesktopEnvironment.open_window(panel(state, "connections_buf"), true, {
 				split = "below",
 				win = state.queries_win,
 			})
@@ -1192,7 +1201,7 @@ function M.show(view)
 	map(state.result_buf, "e", M.export)
 	map(state.result_buf, "q", function()
 		if valid(state.result_popup, "win") and vim.api.nvim_get_current_win() == state.result_popup then
-			vim.api.nvim_win_close(state.result_popup, true)
+			DesktopEnvironment.close_window(state.result_popup, true)
 			state.result_popup = nil
 			return
 		end
@@ -1203,7 +1212,7 @@ function M.show(view)
 	end)
 	map(state.result_buf, "<Esc>", function()
 		if valid(state.result_popup, "win") and vim.api.nvim_get_current_win() == state.result_popup then
-			vim.api.nvim_win_close(state.result_popup, true)
+			DesktopEnvironment.close_window(state.result_popup, true)
 			state.result_popup = nil
 		end
 	end)
@@ -1313,7 +1322,7 @@ function M.close_buffer(buf, force)
 	if buf == state.empty_buf and not vim.t.fox_query_root and vim.api.nvim_get_current_buf() == buf then
 		local win = vim.api.nvim_get_current_win()
 		if vim.api.nvim_win_get_config(win).relative ~= "" or require("fox.core.dock").find_code_win() then
-			vim.api.nvim_win_close(win, false)
+			DesktopEnvironment.close_window(win, false)
 		else
 			vim.cmd.Alpha()
 		end
@@ -1692,7 +1701,7 @@ function M.connection_details(profile, state)
 	})
 	vim.b[buf].fox_query_root = state.root
 	map(buf, "<CR>", function()
-		vim.api.nvim_win_close(win, true)
+		DesktopEnvironment.close_window(win, true)
 		M.connect(profile, state)
 	end)
 end
@@ -1994,7 +2003,7 @@ function M.connect(profile, state)
 			item.pending_run = nil
 			item.status = err
 			state.connection_status[profile.id] = "failed"
-			if not state.parked and state.root == storage.root() then
+			if state.root == storage.root() then
 				local error_buf, error_win = require("fox.core.ui").float({
 					title = " Connection failed ",
 					width = math.min(72, vim.o.columns - 4),
@@ -2633,7 +2642,7 @@ function M.graph(all)
 		draw()
 	end)
 	map(buf, "q", function()
-		vim.api.nvim_win_close(win, true)
+		DesktopEnvironment.close_window(win, true)
 	end)
 	map(buf, "i", function()
 		if key then
@@ -2662,7 +2671,7 @@ function M.results_popup(state, item)
 	end
 	M.refresh_view(state)
 	if valid(state.result_popup, "win") then
-		vim.api.nvim_win_close(state.result_popup, true)
+		DesktopEnvironment.close_window(state.result_popup, true)
 	end
 	local _, win = require("fox.core.ui").float(panel(state, "result_buf"), {
 		width = 0.9,
@@ -2951,7 +2960,39 @@ function M.follow_row()
 	end)
 end
 
+local function register_desktop_privacy()
+	local desktop = DesktopEnvironment.current() or require("plugins.fox.tools.environments").get_desktop()
+	if desktop.state[M] then
+		return
+	end
+	for _, state in pairs(M.states) do
+		state.desktop = desktop
+	end
+	desktop.state[M] = desktop:register({
+		init = function() end,
+		suspend = function(self, source)
+			local tab = source.tab
+			local state = tab and valid(tab, "tab") and M.states[vim.t[tab].fox_query_root or ""]
+			if state and state.privacy then
+				self.query = state
+				M.privacy_leave(state)
+			end
+		end,
+		render = function(self)
+			if self.query then
+				local state = self.query
+				self.query = nil
+				M.privacy_enter(state)
+			end
+		end,
+		destroy = function(self)
+			self.query = nil
+		end,
+	})
+end
+
 function M.privacy_enter(state)
+	register_desktop_privacy()
 	if state.privacy then
 		return
 	end
@@ -3002,79 +3043,18 @@ function M.privacy_leave(state)
 	end
 end
 
--- Keep the Query tab and its floating windows alive when changing environments.
--- Reopening floats would invalidate their buffer-local callbacks and pending choices.
-function M.leave_environment()
-	local root = storage.root()
-	local state = M.states[root]
-	local current_win = vim.api.nvim_get_current_win()
-	local view = inline.current()
-	local resume = {
-		root = root,
-		popups = {},
-		focus = current_win,
-		inline_focus = view and (view.result_win == current_win or view.sql_win == current_win) and view or nil,
-		inline_result_focus = view and view.result_win == current_win,
-	}
-	if state and valid(state.tab, "tab") then
-		if vim.api.nvim_get_current_tabpage() == state.tab then
-			resume.query = state
-			state.mode, state.parked = "editor", true
-			M.privacy_leave(state)
-			if valid(state.editor_tab, "tab") then
-				vim.api.nvim_set_current_tabpage(state.editor_tab)
-			else
-				vim.cmd.tabnew()
-				state.editor_tab = vim.api.nvim_get_current_tabpage()
-			end
-		else
-			state.parked = true
-		end
-	end
-	for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-		local config = vim.api.nvim_win_get_config(win)
-		if config.relative ~= "" and not config.hide and vim.b[vim.api.nvim_win_get_buf(win)].fox_query_root == root then
-			if config.relative == "editor" then
-				resume.popups[#resume.popups + 1] = win
-				vim.api.nvim_win_set_config(win, { hide = true })
-			end
-		end
-	end
-	resume.inline = inline.leave_environment(root)
-	return resume
-end
-
-function M.enter_environment(resume)
-	if not resume or resume.root ~= storage.root() then
-		return
-	end
-	inline.enter_environment(resume.inline)
-	for _, win in ipairs(resume.popups) do
-		if valid(win, "win") and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage() then
-			vim.api.nvim_win_set_config(win, { hide = false })
-		end
-	end
-	if resume.query and valid(resume.query.tab, "tab") then
-		M.show(resume.query.view)
-	end
-	local win = resume.inline_focus
-			and (resume.inline_result_focus and resume.inline_focus.result_win or resume.inline_focus.sql_win)
-		or resume.focus
-	if valid(win, "win") and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage() then
-		vim.api.nvim_set_current_win(win)
-	end
-end
-
-function M.suspend()
+function M.suspend(current_project_only)
 	local restore, buffers = {}, {}
+	local root = current_project_only and storage.root()
 	for _, state in pairs(M.states) do
-		if valid(state.tab, "tab") then
+		if (not root or state.root == root) and valid(state.tab, "tab") then
 			restore[#restore + 1] = state
 			M.hide(state)
 		end
 	end
 	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-		if vim.b[buf].fox_query_root then
+		local owner = vim.b[buf].fox_query_root
+		if owner and (not root or owner == root) then
 			buffers[#buffers + 1] = { buf, vim.bo[buf].buflisted, vim.bo[buf].buftype }
 			vim.bo[buf].buflisted, vim.bo[buf].buftype = false, "nofile"
 		end
@@ -3201,8 +3181,9 @@ function M.workspace_load(id)
 	end
 end
 
-function M.close_root(root)
-	local state = M.states[storage.root(root)]
+function M.close_root(root, desktop)
+	local states = query_states(desktop)
+	local state = states[storage.root(root)]
 	if not state then
 		return true
 	end
@@ -3222,21 +3203,23 @@ function M.close_root(root)
 			item.client:close()
 		end
 	end
-	inline.close_root(state.root)
+	inline.close_root(state.root, state)
 	for _, win in ipairs(vim.api.nvim_list_wins()) do
+		local owner = DesktopEnvironment.owner(vim.api.nvim_win_get_tabpage(win))
 		if
-			vim.api.nvim_win_get_config(win).relative ~= ""
+			(not owner or owner == (state.desktop or desktop))
+			and vim.api.nvim_win_get_config(win).relative ~= ""
 			and vim.b[vim.api.nvim_win_get_buf(win)].fox_query_root == state.root
 		then
-			vim.api.nvim_win_close(win, true)
+			DesktopEnvironment.close_window(win, true)
 		end
 	end
-	M.states[state.root] = nil
+	states[state.root] = nil
 	return true
 end
 
-function M.can_replace(root)
-	local state = M.states[storage.root(root)]
+function M.can_replace(root, desktop)
+	local state = query_states(desktop)[storage.root(root)]
 	if not state then
 		return true
 	end
@@ -3265,6 +3248,11 @@ function M.setup()
 		group = group,
 		callback = update_inline,
 	})
+	vim.api.nvim_create_autocmd("User", {
+		group = group,
+		pattern = "FoxDesktopEnter",
+		callback = update_inline,
+	})
 
 	vim.api.nvim_create_autocmd({ "WinEnter", "WinResized" }, {
 		group = group,
@@ -3272,20 +3260,6 @@ function M.setup()
 			local view = inline.current()
 			if view and vim.api.nvim_get_current_win() == view.sql_win then
 				mark_statement(view)
-			end
-		end,
-	})
-	vim.api.nvim_create_autocmd("TabEnter", {
-		group = group,
-		callback = function()
-			local tab = vim.api.nvim_get_current_tabpage()
-			local state = M.states[vim.t[tab].fox_query_root or ""]
-			if state and state.parked then
-				vim.schedule(function()
-					if state.parked and vim.api.nvim_get_current_tabpage() == tab and valid(state.editor_tab, "tab") then
-						vim.api.nvim_set_current_tabpage(state.editor_tab)
-					end
-				end)
 			end
 		end,
 	})
@@ -3437,12 +3411,7 @@ function M.setup()
 		group = group,
 		callback = function()
 			for _, state in pairs(M.states) do
-				if
-					not state.parked
-					and not vim.g._fox_environment_switching
-					and state.root ~= storage.root()
-					and valid(state.tab, "tab")
-				then
+				if not vim.g._fox_environment_switching and state.root ~= storage.root() and valid(state.tab, "tab") then
 					M.hide(state)
 				end
 			end

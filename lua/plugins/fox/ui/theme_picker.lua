@@ -281,25 +281,32 @@ function M.setup()
 	})
 
 	local pending = false
+	local function update_project_theme(args)
+		if args.event == "BufEnter" and vim.bo[args.buf].buftype ~= "" then
+			return
+		end
+		if pending then
+			return
+		end
+		pending = true
+		vim.schedule(function()
+			pending = false
+			local file = M.project_theme_file()
+			if M._project_file ~= file then
+				M._project_file = file
+				M.restore_saved_theme()
+			end
+		end)
+	end
+	local group = vim.api.nvim_create_augroup("fox_project_theme", { clear = true })
 	vim.api.nvim_create_autocmd({ "VimEnter", "BufEnter", "DirChanged" }, {
-		group = vim.api.nvim_create_augroup("fox_project_theme", { clear = true }),
-		callback = function(args)
-			if args.event == "BufEnter" and vim.bo[args.buf].buftype ~= "" then
-				return
-			end
-			if pending then
-				return
-			end
-			pending = true
-			vim.schedule(function()
-				pending = false
-				local file = M.project_theme_file()
-				if M._project_file ~= file then
-					M._project_file = file
-					M.restore_saved_theme()
-				end
-			end)
-		end,
+		group = group,
+		callback = update_project_theme,
+	})
+	vim.api.nvim_create_autocmd("User", {
+		group = group,
+		pattern = "FoxDesktopEnter",
+		callback = update_project_theme,
 	})
 
 	if M.settings.keymap then

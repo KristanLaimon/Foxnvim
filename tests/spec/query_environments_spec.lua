@@ -8,6 +8,7 @@ t.describe("Query environment restoration", function()
 	t.it("restores editor focus and Query panels through repeated switches", function()
 		local root, cwd = vim.fn.tempname(), vim.fn.getcwd()
 		local original_win, original_buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
+		local original_tabs = vim.api.nvim_list_tabpages()
 		local saved_envs, saved_slot = _G._fox_environments, _G._fox_active_env_slot
 		local saved_layout = require("fox.query.layout").path
 		local foreign = vim.api.nvim_create_buf(true, false)
@@ -43,9 +44,6 @@ t.describe("Query environment restoration", function()
 				for _ = 1, 3 do
 					envs.switch_environment(2)
 					envs.switch_environment(1)
-					vim.wait(200, function()
-						return false
-					end, 10)
 					t.expect(vim.bo[foreign].buflisted).toBe(false)
 					t.expect(vim.b[foreign].fox_env_slot).toBe(nil)
 					t.expect(envs.is_buffer_in_current_environment(foreign)).toBe(false)
@@ -80,21 +78,41 @@ t.describe("Query environment restoration", function()
 			local win = vim.api.nvim_get_current_win()
 			local view = inline.attach(state, win, buf, function() end)
 			vim.api.nvim_win_set_buf(win, buf)
+			inline.refresh(view)
+			local result_win = view.result_win
+			t.expect(vim.api.nvim_win_is_valid(result_win)).toBe(true)
 			local tabline = require("fox.ui.tabline")
 			local other = vim.api.nvim_create_buf(true, false)
 			vim.api.nvim_buf_set_name(other, root .. "/one/other.lua")
 			tabline.start_group(win, buf, { buf, other })
 			envs.switch_environment(2)
-			t.expect(vim.api.nvim_win_is_valid(win)).toBe(false)
+			inline.update()
+			t.expect(vim.api.nvim_win_is_valid(win)).toBe(true)
+			t.expect(vim.api.nvim_win_is_valid(result_win)).toBe(true)
+			t.expect(vim.fn.bufwinid(buf)).toBe(-1)
 			t.expect(#vim.api.nvim_tabpage_list_wins(0) <= before).toBe(true)
 			envs.switch_environment(1)
-			t.expect(vim.api.nvim_win_is_valid(view.sql_win)).toBe(true)
+			t.expect(view.sql_win).toBe(win)
+			t.expect(view.result_win).toBe(result_win)
 			t.expect(vim.api.nvim_win_get_buf(view.sql_win)).toBe(buf)
 			t.expect(tabline.group(view.sql_win)).toEqual({ buf, other })
 			t.expect(vim.api.nvim_get_current_win()).toBe(view.sql_win)
 			vim.api.nvim_buf_delete(other, { force = true })
 			inline.detach(view.sql_win)
 			vim.api.nvim_win_close(view.sql_win, true)
+
+			-- A second slot for the same project still owns its own Query view.
+			query.show()
+			local first_tab = state.tab
+			envs.create_environment(3, root .. "/one", "Same project", true)
+			query.show()
+			local other_state = query.state()
+			t.expect(other_state.tab ~= first_tab).toBe(true)
+			t.expect(vim.api.nvim_tabpage_is_valid(first_tab)).toBe(true)
+			query.hide()
+			envs.switch_environment(1)
+			t.expect(query.state()).toBe(state)
+			t.expect(vim.api.nvim_get_current_tabpage()).toBe(first_tab)
 		end)
 		for _, name in ipairs({ "one", "two" }) do
 			local state = query.states[storage.root(root .. "/" .. name)]
@@ -104,6 +122,10 @@ t.describe("Query environment restoration", function()
 				end
 				query.close_root(state.root)
 			end
+		end
+		local duplicate = envs.get_environment(3)
+		if duplicate then
+			query.close_root(duplicate.cwd, duplicate.desktop)
 		end
 		vim.cmd("silent! Neotree close")
 		if vim.api.nvim_win_is_valid(original_win) then
@@ -120,6 +142,11 @@ t.describe("Query environment restoration", function()
 			end
 		end
 		_G._fox_environments, _G._fox_active_env_slot = saved_envs, saved_slot
+		for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+			if not vim.tbl_contains(original_tabs, tab) then
+				vim.cmd.tabclose({ range = { vim.api.nvim_tabpage_get_number(tab) }, bang = true })
+			end
+		end
 		require("fox.query.layout").path = saved_layout
 		vim.api.nvim_set_current_dir(cwd)
 		vim.fn.delete(root, "rf")

@@ -19,6 +19,8 @@
 --   plugins.fox.tools.wsl    Chooses the WSL shell when the project lives under WSL.
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local lazy_req = require("fox.core.lazy_require")
 local dock = lazy_req("fox.core.dock")
 local store = lazy_req("fox.core.store")
@@ -91,10 +93,12 @@ _G._fox_terminals = _G._fox_terminals or {}
 _G._fox_selected_terminal = _G._fox_selected_terminal or 1
 
 --- `[n] = { buf = integer|nil, win = integer|nil }`
-local terminals = _G._fox_terminals
+local function terminals()
+	return _G._fox_terminals
+end
 
 --- Window to return to when the terminal is dismissed.
-local code_win = nil
+local terminal_view = require("fox.core.desktop_environment").scoped({})
 
 --- Current terminal split height, persisted across sessions.
 local terminal_height_cached = nil
@@ -268,8 +272,8 @@ end
 --- @param n integer
 --- @return table slot `{ buf, win }`
 local function get_term(n)
-	terminals[n] = terminals[n] or { buf = nil, win = nil }
-	return terminals[n]
+	terminals()[n] = terminals()[n] or { buf = nil, win = nil }
+	return terminals()[n]
 end
 
 --- Claims `bufnr` for the first free slot, tagging the buffer with its number.
@@ -319,7 +323,7 @@ local function sync_terminals()
 	local active_env_slot = _G._fox_active_env_slot or 1
 
 	for n = 1, M.settings.count do
-		local t = terminals[n]
+		local t = terminals()[n]
 		if t then
 			t.win = is_valid_win(t.win) and t.win or nil
 			if is_valid_buf(t.buf) then
@@ -336,7 +340,7 @@ local function sync_terminals()
 	end
 
 	-- Visible terminals first, so a slot keeps the window it is displayed in.
-	for _, winid in ipairs(vim.api.nvim_list_wins()) do
+	for _, winid in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 		if vim.api.nvim_win_is_valid(winid) then
 			local bufnr = vim.api.nvim_win_get_buf(winid)
 			if vim.api.nvim_buf_is_valid(bufnr) then
@@ -381,11 +385,11 @@ end
 local function get_active_terminal_win()
 	sync_terminals()
 
-	local selected = terminals[_G._fox_selected_terminal or 1]
+	local selected = terminals()[_G._fox_selected_terminal or 1]
 	if selected and is_valid_win(selected.win) then
 		return selected.win
 	end
-	for _, t in pairs(terminals) do
+	for _, t in pairs(terminals()) do
 		if is_valid_win(t.win) then
 			return t.win
 		end
@@ -492,7 +496,7 @@ local function open_floating_window(t, n, layout)
 		target_buf = scratch
 	end
 
-	local win = vim.api.nvim_open_win(target_buf, true, {
+	local win = DesktopEnvironment.open_window(target_buf, true, {
 		relative = "editor",
 		width = w,
 		height = h,
@@ -528,7 +532,7 @@ local function update_float_title(win, n)
 	if is_floating_win(win) then
 		local title = vim.b[vim.api.nvim_win_get_buf(win)].term_title
 		title = type(title) == "string" and vim.trim(title:gsub("[%c]", " ")) or ""
-		pcall(vim.api.nvim_win_set_config, win, {
+		pcall(DesktopEnvironment.update_window, win, {
 			title = " 🖥️ Terminal #" .. n .. (title ~= "" and " - " .. title or "") .. " ",
 			title_pos = "center",
 		})
@@ -536,9 +540,9 @@ local function update_float_title(win, n)
 end
 
 local function swap_slots(source, target)
-	terminals[source], terminals[target] = terminals[target], terminals[source]
+	terminals()[source], terminals()[target] = terminals()[target], terminals()[source]
 	for _, slot in ipairs({ source, target }) do
-		local terminal = terminals[slot]
+		local terminal = terminals()[slot]
 		if terminal and is_valid_buf(terminal.buf) then
 			vim.b[terminal.buf].fox_term_num = slot
 			for _, win in ipairs(vim.fn.win_findbuf(terminal.buf)) do
@@ -581,7 +585,7 @@ function M.select_terminal(n)
 	local active_win = get_active_terminal_win()
 
 	if not active_win or current_win ~= active_win then
-		code_win = current_win
+		terminal_view().code_win = current_win
 	end
 
 	if is_valid_win(active_win) then
@@ -629,7 +633,7 @@ function M.open_terminal(n, interactive)
 	local active_win = get_active_terminal_win()
 
 	if current ~= active_win then
-		code_win = current
+		terminal_view().code_win = current
 	end
 
 	if not is_valid_win(t.win) then
@@ -663,8 +667,8 @@ function M.hide_terminal()
 		return
 	end
 	pcall(vim.cmd, "stopinsert")
-	vim.api.nvim_win_close(win, true)
-	for _, term in pairs(terminals) do
+	DesktopEnvironment.close_window(win, true)
+	for _, term in pairs(terminals()) do
 		if term.win == win then
 			term.win = nil
 		end
@@ -683,9 +687,9 @@ function M.kill_current_terminal()
 	pcall(vim.cmd, "stopinsert")
 	vim.api.nvim_buf_delete(buf, { force = true })
 	if vim.api.nvim_win_is_valid(win) then
-		pcall(vim.api.nvim_win_close, win, true)
+		pcall(DesktopEnvironment.close_window, win, true)
 	end
-	for _, term in pairs(terminals) do
+	for _, term in pairs(terminals()) do
 		if term.buf == buf then
 			term.buf, term.win = nil, nil
 		end
@@ -703,8 +707,8 @@ function M.toggle_selected_terminal()
 	if active_win and current == active_win then
 		M.hide_terminal()
 
-		if is_valid_win(code_win) then
-			pcall(vim.api.nvim_set_current_win, code_win)
+		if is_valid_win(terminal_view().code_win) then
+			pcall(vim.api.nvim_set_current_win, terminal_view().code_win)
 		else
 			vim.cmd("wincmd p")
 		end
@@ -732,8 +736,8 @@ function M.set_layout(layout)
 	local active_win = get_active_terminal_win()
 	if active_win and is_valid_win(active_win) then
 		pcall(vim.cmd, "stopinsert")
-		pcall(vim.api.nvim_win_close, active_win, true)
-		for _, term in pairs(terminals) do
+		pcall(DesktopEnvironment.close_window, active_win, true)
+		for _, term in pairs(terminals()) do
 			if term.win == active_win then
 				term.win = nil
 			end
@@ -805,7 +809,7 @@ function M.resize_height(delta)
 			local new_r = bottom_edge - new_h
 
 			if new_h ~= cur_h or new_r ~= cur_r then
-				local ok = pcall(vim.api.nvim_win_set_config, target_win, {
+				local ok = pcall(DesktopEnvironment.update_window, target_win, {
 					relative = cfg.relative or "editor",
 					row = new_r,
 					col = cfg.col,
@@ -824,7 +828,7 @@ function M.resize_height(delta)
 			local new_r = math.max(1, math.floor((total_lines - new_h) / 2) - 1)
 
 			if new_h ~= cur_h or new_r ~= cur_r then
-				local ok = pcall(vim.api.nvim_win_set_config, target_win, {
+				local ok = pcall(DesktopEnvironment.update_window, target_win, {
 					relative = cfg.relative or "editor",
 					row = new_r,
 					col = cfg.col,
@@ -897,7 +901,7 @@ function M.setup()
 	vim.api.nvim_create_autocmd("WinResized", {
 		group = vim.api.nvim_create_augroup("FoxTerminalHeightSaver", { clear = true }),
 		callback = function()
-			for _, winid in ipairs(vim.api.nvim_list_wins()) do
+			for _, winid in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 				if vim.api.nvim_win_is_valid(winid) then
 					local bufnr = vim.api.nvim_win_get_buf(winid)
 					if vim.api.nvim_buf_is_valid(bufnr) and vim.bo[bufnr].buftype == "terminal" then

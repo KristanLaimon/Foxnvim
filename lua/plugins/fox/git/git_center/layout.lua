@@ -1,3 +1,5 @@
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = {}
 
 -- Hide floats instead of closing them: buffers, cursor positions and callbacks survive.
@@ -25,15 +27,15 @@ function M.new(left, right, opts)
 			opts.before_show()
 		end
 		-- Unhide the destination before moving focus out of the pane being hidden.
-		vim.api.nvim_win_set_config(target, { hide = false })
+		DesktopEnvironment.update_window(target, { hide = false })
 		if (view.mode == "details" and current == left) or (view.mode == "browse" and current == right) then
 			vim.api.nvim_set_current_win(target)
 		end
-		vim.api.nvim_win_set_config(
+		DesktopEnvironment.update_window(
 			left,
 			{ relative = "editor", width = left_width, height = height, row = row, col = col, hide = false }
 		)
-		vim.api.nvim_win_set_config(right, {
+		DesktopEnvironment.update_window(right, {
 			relative = "editor",
 			width = right_width,
 			height = height,
@@ -43,7 +45,7 @@ function M.new(left, right, opts)
 			zindex = vim.api.nvim_win_get_config(left).zindex + (view.mode == "details" and 1 or 0),
 		})
 		if opts.tab and vim.api.nvim_win_is_valid(opts.tab) then
-			vim.api.nvim_win_set_config(opts.tab, { relative = "editor", width = width + 2, row = row - 1, col = col })
+			DesktopEnvironment.update_window(opts.tab, { relative = "editor", width = width + 2, row = row - 1, col = col })
 		end
 		if opts.changed then
 			opts.changed()

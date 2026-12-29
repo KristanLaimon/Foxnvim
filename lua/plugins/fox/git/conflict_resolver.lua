@@ -37,6 +37,7 @@ local conflicts = lazy_req("fox.git.conflicts")
 local project = lazy_req("fox.core.project")
 local store = lazy_req("fox.core.store")
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
 local M = {}
 
 M.ns_markers = vim.api.nvim_create_namespace("fox_conflict_markers")
@@ -47,31 +48,47 @@ M.settings = {
 	notify_title = "Merge Conflict Resolver",
 }
 
-M.state = {
-	is_open = false,
-	cwd = nil,
-	tab = nil,
-	files = {},
-	active_idx = 1,
-	spans = {},
-	current_spans = {},
-	incoming_spans = {},
-	history = {},
-	sidebar_win = nil,
-	sidebar_buf = nil,
-	current_win = nil,
-	current_buf = nil,
-	incoming_win = nil,
-	incoming_buf = nil,
-	result_win = nil,
-	result_buf = nil,
-	last_top_win = nil,
-	prev_win = nil,
-	prev_tab = nil,
-	attached_bufs = {},
-	pre_open_bufs = {},
-	pre_pinned_files = {},
-}
+local panel_state = DesktopEnvironment.scoped({
+	value = {
+		is_open = false,
+		cwd = nil,
+		tab = nil,
+		files = {},
+		active_idx = 1,
+		spans = {},
+		current_spans = {},
+		incoming_spans = {},
+		history = {},
+		sidebar_win = nil,
+		sidebar_buf = nil,
+		current_win = nil,
+		current_buf = nil,
+		incoming_win = nil,
+		incoming_buf = nil,
+		result_win = nil,
+		result_buf = nil,
+		last_top_win = nil,
+		prev_win = nil,
+		prev_tab = nil,
+		attached_bufs = {},
+		pre_open_bufs = {},
+		pre_pinned_files = {},
+	},
+})
+setmetatable(M, {
+	__index = function(_, key)
+		if key == "state" then
+			return panel_state().value
+		end
+	end,
+	__newindex = function(self, key, value)
+		if key == "state" then
+			panel_state().value = value
+		else
+			rawset(self, key, value)
+		end
+	end,
+})
 
 local function notify(msg, level)
 	vim.notify(msg, level or vim.log.levels.INFO, { title = M.settings.notify_title })
@@ -2018,7 +2035,7 @@ function M.show_help_popup()
 	vim.bo[hbuf].modifiable = false
 	vim.bo[hbuf].bufhidden = "wipe"
 
-	local hwin = vim.api.nvim_open_win(hbuf, true, {
+	local hwin = DesktopEnvironment.open_window(hbuf, true, {
 		relative = "editor",
 		row = r,
 		col = c,
@@ -2033,7 +2050,7 @@ function M.show_help_popup()
 
 	local function close_help()
 		if hwin and vim.api.nvim_win_is_valid(hwin) then
-			pcall(vim.api.nvim_win_close, hwin, true)
+			pcall(DesktopEnvironment.close_window, hwin, true)
 		end
 	end
 
@@ -2176,7 +2193,7 @@ function M.open(files_or_cwd, cwd_arg)
 	vim.bo[sidebar_buf].bufhidden = "wipe"
 	vim.bo[sidebar_buf].swapfile = false
 	vim.bo[sidebar_buf].buflisted = false
-	local sidebar_win = vim.api.nvim_open_win(sidebar_buf, false, {
+	local sidebar_win = DesktopEnvironment.open_window(sidebar_buf, false, {
 		win = base_win,
 		split = "left",
 		width = sb_width,
@@ -2190,7 +2207,7 @@ function M.open(files_or_cwd, cwd_arg)
 	local result_buf = vim.api.nvim_create_buf(false, true)
 	vim.bo[result_buf].buftype = "nofile"
 	vim.bo[result_buf].bufhidden = "wipe"
-	local result_win = vim.api.nvim_open_win(result_buf, true, {
+	local result_win = DesktopEnvironment.open_window(result_buf, true, {
 		win = base_win,
 		split = "below",
 		height = res_height,
@@ -2211,7 +2228,7 @@ function M.open(files_or_cwd, cwd_arg)
 	local incoming_buf = vim.api.nvim_create_buf(false, true)
 	vim.bo[incoming_buf].buftype = "nofile"
 	vim.bo[incoming_buf].bufhidden = "wipe"
-	local incoming_win = vim.api.nvim_open_win(incoming_buf, false, {
+	local incoming_win = DesktopEnvironment.open_window(incoming_buf, false, {
 		win = current_win,
 		split = "right",
 	})
@@ -2254,11 +2271,12 @@ function M.open(files_or_cwd, cwd_arg)
 
 	-- Navigation watcher & Synchronized Scrolling across panels
 	M.state.last_top_win = current_win
-	local nav_group = vim.api.nvim_create_augroup("FoxConflictResolverNav", { clear = true })
+	local nav_group = DesktopEnvironment.augroup("FoxConflictResolverNav")
+	M.state.nav_group = nav_group
 	vim.api.nvim_create_autocmd("WinEnter", {
 		group = nav_group,
 		callback = function()
-			if not M.state.is_open then
+			if M.state.nav_group ~= nav_group or not M.state.is_open then
 				return
 			end
 			local cur_win = vim.api.nvim_get_current_win()
@@ -2273,7 +2291,7 @@ function M.open(files_or_cwd, cwd_arg)
 	vim.api.nvim_create_autocmd({ "CursorMoved", "CursorMovedI", "WinScrolled" }, {
 		group = nav_group,
 		callback = function()
-			if not M.state.is_open then
+			if M.state.nav_group ~= nav_group or not M.state.is_open then
 				return
 			end
 			local cur_win = vim.api.nvim_get_current_win()
@@ -2290,7 +2308,7 @@ function M.open(files_or_cwd, cwd_arg)
 	vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
 		group = nav_group,
 		callback = function()
-			if not M.state.is_open then
+			if M.state.nav_group ~= nav_group or not M.state.is_open then
 				return
 			end
 			local cur_buf = vim.api.nvim_get_current_buf()
@@ -2301,22 +2319,24 @@ function M.open(files_or_cwd, cwd_arg)
 	})
 
 	-- Tab closed autocmd to reset state if user closes tab manually
-	local augroup = vim.api.nvim_create_augroup("FoxConflictResolverTab", { clear = true })
+	local augroup = DesktopEnvironment.augroup("FoxConflictResolverTab")
+	M.state.augroup = augroup
 	vim.api.nvim_create_autocmd("TabClosed", {
 		group = augroup,
 		callback = function()
-			if M.state.tab and not pcall(vim.api.nvim_tabpage_is_valid, M.state.tab) then
+			if M.state.augroup == augroup and M.state.tab and not vim.api.nvim_tabpage_is_valid(M.state.tab) then
 				M.close()
 			end
 		end,
 	})
 
 	-- Resize watcher to enforce that sidebar maintains neo-tree width without growing
-	local resize_group = vim.api.nvim_create_augroup("FoxConflictResolverResize", { clear = true })
+	local resize_group = DesktopEnvironment.augroup("FoxConflictResolverResize")
+	M.state.resize_group = resize_group
 	vim.api.nvim_create_autocmd({ "WinResized", "VimResized" }, {
 		group = resize_group,
 		callback = function()
-			if M.is_open() then
+			if M.state.resize_group == resize_group and M.is_open() then
 				M.enforce_sidebar_width()
 			end
 		end,
@@ -2348,9 +2368,12 @@ function M.close()
 	end
 
 	M.state.is_open = false
-	pcall(vim.api.nvim_del_augroup_by_name, "FoxConflictResolverResize")
-	pcall(vim.api.nvim_del_augroup_by_name, "FoxConflictResolverNav")
-	pcall(vim.api.nvim_del_augroup_by_name, "FoxConflictResolverTab")
+	pcall(vim.api.nvim_del_augroup_by_id, M.state.resize_group)
+	M.state.resize_group = nil
+	pcall(vim.api.nvim_del_augroup_by_id, M.state.nav_group)
+	M.state.nav_group = nil
+	pcall(vim.api.nvim_del_augroup_by_id, M.state.augroup)
+	M.state.augroup = nil
 
 	-- Clean up all attached result buffers
 	if M.state.attached_bufs then
@@ -2426,7 +2449,7 @@ function M.close()
 		else
 			for _, w in ipairs({ M.state.sidebar_win, M.state.current_win, M.state.incoming_win, M.state.result_win }) do
 				if w and pcall(vim.api.nvim_win_is_valid, w) and vim.api.nvim_win_is_valid(w) then
-					pcall(vim.api.nvim_win_close, w, true)
+					pcall(DesktopEnvironment.close_window, w, true)
 				end
 			end
 		end

@@ -7,6 +7,8 @@
 --   Right panel: Live markdown document viewer with syntax highlighting.
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local ui = require("fox.core.ui")
 local zindex = require("fox.core.z_index")
 local path_util = require("fox.core.path")
@@ -89,7 +91,7 @@ M.categories = {
 }
 
 --- Active session state.
-local state = {
+local state = DesktopEnvironment.panel_state({
 	is_open = false,
 	left_buf = nil,
 	left_win = nil,
@@ -98,7 +100,7 @@ local state = {
 	active_doc_file = nil,
 	items = {}, -- Flat list of { type = "header"|"doc", title = ..., file = ... }
 	augroup = nil,
-}
+})
 
 --- Flatten categories into list items for navigation index.
 local function build_flat_items()
@@ -168,10 +170,10 @@ function M.close()
 	end
 
 	if state.left_win and vim.api.nvim_win_is_valid(state.left_win) then
-		pcall(vim.api.nvim_win_close, state.left_win, true)
+		pcall(DesktopEnvironment.close_window, state.left_win, true)
 	end
 	if state.right_win and vim.api.nvim_win_is_valid(state.right_win) then
-		pcall(vim.api.nvim_win_close, state.right_win, true)
+		pcall(DesktopEnvironment.close_window, state.right_win, true)
 	end
 
 	if state.left_buf and vim.api.nvim_buf_is_valid(state.left_buf) then
@@ -220,7 +222,7 @@ function M.open()
 	vim.api.nvim_buf_set_lines(state.left_buf, 0, -1, false, index_lines)
 	vim.bo[state.left_buf].modifiable = false
 
-	state.left_win = vim.api.nvim_open_win(state.left_buf, true, {
+	state.left_win = DesktopEnvironment.open_window(state.left_buf, true, {
 		relative = "editor",
 		row = geo.row,
 		col = geo.left_col,
@@ -236,7 +238,7 @@ function M.open()
 	-- Create Right Document Reader Buffer & Win
 	state.right_buf = ui.scratch_buffer({ modifiable = true, filetype = "markdown" })
 	vim.b[state.right_buf].fox_wiki_modal = true
-	state.right_win = vim.api.nvim_open_win(state.right_buf, false, {
+	state.right_win = DesktopEnvironment.open_window(state.right_buf, false, {
 		relative = "editor",
 		row = geo.row,
 		col = geo.right_col,
@@ -262,7 +264,7 @@ function M.open()
 	-- Load initial document (index.md)
 	load_document("index.md")
 
-	state.augroup = vim.api.nvim_create_augroup("FoxWikiModal", { clear = true })
+	state.augroup = DesktopEnvironment.augroup("FoxWikiModal")
 
 	-- Set up cursor movement listener on index list for live document preview
 	vim.api.nvim_create_autocmd("CursorMoved", {

@@ -13,6 +13,8 @@
 --   menu.request()                        -- ask the LSP and show the menu
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = {}
 
 -- ============================================================================
@@ -128,7 +130,7 @@ function M.select(items, opts, on_choice)
 	local buf = vim.api.nvim_create_buf(false, true)
 	vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 
-	local win = vim.api.nvim_open_win(buf, true, {
+	local win = DesktopEnvironment.open_window(buf, true, {
 		relative = "cursor",
 		row = 1,
 		col = 0,
@@ -150,7 +152,7 @@ function M.select(items, opts, on_choice)
 
 	local function close()
 		if vim.api.nvim_win_is_valid(win) then
-			pcall(vim.api.nvim_win_close, win, true)
+			pcall(DesktopEnvironment.close_window, win, true)
 		end
 	end
 

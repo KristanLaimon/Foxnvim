@@ -1,3 +1,5 @@
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = {}
 local ns = vim.api.nvim_create_namespace("fox_git_diff_menu")
 
@@ -49,7 +51,10 @@ function M.open(title, cards, confirm, back, preferred_columns)
 		end
 		local view_height = math.max(1, math.min(#lines, vim.o.lines - 4))
 		local row, col = require("fox.core.ui").center(width, view_height)
-		vim.api.nvim_win_set_config(win, { relative = "editor", width = width, height = view_height, row = row, col = col })
+		DesktopEnvironment.update_window(
+			win,
+			{ relative = "editor", width = width, height = view_height, row = row, col = col }
+		)
 		vim.bo[buf].modifiable = true
 		vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 		vim.bo[buf].modifiable = false
@@ -65,7 +70,7 @@ function M.open(title, cards, confirm, back, preferred_columns)
 	end
 	local function close()
 		if vim.api.nvim_win_is_valid(win) then
-			vim.api.nvim_win_close(win, true)
+			DesktopEnvironment.close_window(win, true)
 		end
 	end
 	local function map(key, callback)

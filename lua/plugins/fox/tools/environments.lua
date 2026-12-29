@@ -29,6 +29,7 @@
 
 local lazy_req = require("fox.core.lazy_require")
 local path = lazy_req("fox.core.path")
+local DesktopEnvironment = require("fox.core.desktop_environment")
 
 local M = {}
 
@@ -237,22 +238,6 @@ local function is_neotree_open()
 	return false, nil
 end
 
-local function restore_neotree(cwd)
-	local win = vim.api.nvim_get_current_win()
-	pcall(function()
-		vim.cmd("Neotree focus dir=" .. vim.fn.fnameescape(cwd or vim.fn.getcwd()))
-		-- A debounced scan can run after Query opens; establish its editor window now.
-		local state = require("neo-tree.sources.manager").get_state("filesystem")
-		require("neo-tree.ui.renderer").acquire_window(state)
-		if state.tree and state.tree.bufnr ~= state.bufnr then
-			state.tree = nil
-		end
-	end)
-	if vim.api.nvim_win_is_valid(win) then
-		vim.api.nvim_set_current_win(win)
-	end
-end
-
 function M.is_buffer_in_current_environment(bufnr)
 	if not M.has_multiple_environments() then
 		return true
@@ -367,199 +352,100 @@ function M.stop_environment_lsps(env)
 end
 
 -- ============================================================================
--- TERMINAL POOL MANAGEMENT
+-- DESKTOP AND PROJECT STATE
 -- ============================================================================
 
-local function terminal_windows(slot, include_tasks)
-	local windows = {}
-	for _, win in ipairs(vim.api.nvim_list_wins()) do
-		local buf = vim.api.nvim_win_get_buf(win)
-		local owner = vim.b[buf].fox_env_slot
-		if
-			(owner == nil or owner == slot)
-			and (include_tasks or not vim.b[buf].fox_is_task)
-			and (vim.bo[buf].buftype == "terminal" or vim.b[buf].fox_is_multi_term)
-		then
-			windows[#windows + 1] = win
-		end
+local function desktop_for(env)
+	if not env.desktop then
+		env.desktop = DesktopEnvironment.new()
 	end
-	return windows
+	return env.desktop
 end
 
---- Swaps global multi-terminal pool `_G._fox_terminals` in place with shallow clone.
---- Avoids heavy deepcopies and GC pressure.
---- @param target_pool table|nil
-local function swap_terminal_pool(target_pool)
-	for _, win in ipairs(terminal_windows(M.get_active_slot(), true)) do
-		pcall(vim.api.nvim_win_close, win, true)
-	end
-	_G._fox_terminals = _G._fox_terminals or {}
-
-	for k in pairs(_G._fox_terminals) do
-		_G._fox_terminals[k] = nil
-	end
-
-	if target_pool and type(target_pool) == "table" then
-		for k, v in pairs(target_pool) do
-			_G._fox_terminals[k] = v
-		end
-	end
-end
-
---- Safely terminates all background terminal processes belonging to an environment.
---- @param env table
-local function kill_environment_terminals(env)
-	if not env or not env.terminals then
-		return
-	end
-	for _, term in pairs(env.terminals) do
-		if term and term.buf and vim.api.nvim_buf_is_valid(term.buf) then
-			pcall(vim.api.nvim_buf_delete, term.buf, { force = true })
-		end
-	end
-end
-
--- ============================================================================
--- SNAPSHOT & RESTORE
--- ============================================================================
-
---- Ensures slot 1 is properly initialized representing the current working directory
---- if multiple environments are created while slot 1 is still unset.
 local function ensure_current_slot_initialized()
-	local active_slot = M.get_active_slot()
-	if not _G._fox_environments[active_slot] then
+	local slot = M.get_active_slot()
+	local env = _G._fox_environments[slot]
+	if not env then
 		local cwd = vim.fn.getcwd()
-		local cwd_name = vim.fn.fnamemodify(cwd, ":t")
-		if cwd_name == "" then
-			cwd_name = cwd
-		end
-
-		local ld = package.loaded["plugins.fox.git.log_diff"]
-		local cr = package.loaded["plugins.fox.git.conflict_resolver"]
-		local dm = package.loaded["plugins.fox.git.diff_mode"]
-		local gc = package.loaded["plugins.fox.git.git_center"]
-
-		local ld_open = (ld and ld.is_open and ld.is_open()) or false
-		local cr_open = (cr and cr.is_open and cr.is_open()) or false
-		local dm_open = (dm and dm.is_open and dm.is_open()) or false
-		local gc_open = (gc and gc.is_open and gc.is_open()) or false
-
-		-- Shallow copy terminals table
-		local term_pool = {}
-		if _G._fox_terminals then
-			for k, v in pairs(_G._fox_terminals) do
-				term_pool[k] = v
-			end
-		end
-
-		_G._fox_environments[active_slot] = {
-			slot = active_slot,
-			id = string.format("env_%d_%d", active_slot, os.time()),
-			name = cwd_name,
+		local name = vim.fn.fnamemodify(cwd, ":t")
+		env = {
+			slot = slot,
+			id = string.format("env_%d_%d", slot, os.time()),
+			name = name ~= "" and name or cwd,
 			cwd = cwd,
-			cwd_name = cwd_name,
+			cwd_name = name,
 			created_at = os.time(),
 			updated_at = os.time(),
 			buffers = {},
-			terminals = term_pool,
-			neotree_open = is_neotree_open(),
-			git_center_open = gc_open and not ld_open and not cr_open and not dm_open,
-			conflict_resolver_open = cr_open,
-			conflict_resolver_file = (cr and cr.state and cr.state.active_file) or nil,
-			log_diff_open = ld_open,
-			diff_mode_open = dm_open,
-			diff_mode_state = (dm and dm.state and {
-				mode = dm.state.mode,
-				target_ref = dm.state.target_ref,
-				base_ref = dm.state.base_ref,
-			}) or nil,
+			terminals = _G._fox_terminals or {},
 		}
+		_G._fox_environments[slot] = env
 		sync_internal_state()
 	end
+	return env
 end
 
---- Captures the in-memory state of the currently active environment WITHOUT
---- tearing down any UI. This is a fast, zero-I/O snapshot used during hot
---- environment switches. Environment state never writes to disk.
---- @param env table|nil
---- @param terminal_pending boolean|nil
---- @return boolean ok
-local function snapshot_active_environment(env, terminal_pending)
-	env = env or M.get_active_environment()
-	if not env then
-		return false
-	end
+function M.get_desktop()
+	local env = ensure_current_slot_initialized()
+	local desktop = desktop_for(env)
+	desktop:capture(true)
+	return desktop
+end
 
-	M.update_current_directory()
-
-	-- Remember which buffer the user was editing so we can restore it on switch-back
-	env.last_window = vim.api.nvim_get_current_win()
-	local cur_buf = vim.api.nvim_get_current_buf()
-	if vim.api.nvim_buf_is_valid(cur_buf) and vim.bo[cur_buf].buftype == "" then
-		local buf_name = vim.api.nvim_buf_get_name(cur_buf)
-		if buf_name ~= "" then
-			env.last_buffer = buf_name
-			env.last_buffer_nr = cur_buf
-		end
-	end
-
-	-- Save the selected terminal slot so each environment has independent terminal selection
-	env.selected_terminal = _G._fox_selected_terminal or 1
-	env.terminal_open = terminal_pending or #terminal_windows(env.slot) > 0
-
-	-- Capture state in memory (0 disk I/O, 0 UI teardown, shallow terminal copy)
+local function snapshot_project(env)
 	env.updated_at = os.time()
-
-	local term_pool = {}
-	if _G._fox_terminals then
-		for k, v in pairs(_G._fox_terminals) do
-			term_pool[k] = v
-		end
-	end
-	env.terminals = term_pool
+	env.terminals = _G._fox_terminals or env.terminals
+	env.selected_terminal = _G._fox_selected_terminal or 1
+	env.neotree_open = is_neotree_open()
 	env.buffers = {}
 	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-		if vim.api.nvim_buf_is_valid(buf) and vim.b[buf].fox_env_slot == env.slot and vim.bo[buf].buftype == "" then
+		if vim.b[buf].fox_env_slot == env.slot and not is_transient_buffer(buf) then
 			vim.b[buf].fox_env_listed = vim.bo[buf].buflisted
 			if vim.bo[buf].buflisted then
-				table.insert(env.buffers, vim.api.nvim_buf_get_name(buf))
+				env.buffers[#env.buffers + 1] = vim.api.nvim_buf_get_name(buf)
 			end
 		end
 	end
-	env.neotree_open = is_neotree_open()
-
-	-- Fast read-only git tool checks without require() churn
-	local ld = package.loaded["plugins.fox.git.log_diff"]
-	local cr = package.loaded["plugins.fox.git.conflict_resolver"]
-	local dm = package.loaded["plugins.fox.git.diff_mode"]
-	local gc = package.loaded["plugins.fox.git.git_center"]
-
-	local ld_open = (ld and ld.is_open and ld.is_open()) or false
-	local cr_open = (cr and cr.is_open and cr.is_open()) or false
-	local dm_open = (dm and dm.is_open and dm.is_open()) or false
-	local gc_open = (gc and gc.is_open and gc.is_open()) or false
-
-	env.log_diff_open = ld_open
-	env.conflict_resolver_open = cr_open
-	env.conflict_resolver_file = (cr_open and cr and cr.state and cr.state.active_file) or nil
-	env.diff_mode_open = dm_open
-	if dm_open and dm and dm.state then
-		env.diff_mode_state = {
-			mode = dm.state.mode,
-			target_ref = dm.state.target_ref,
-			base_ref = dm.state.base_ref,
-		}
-	else
-		env.diff_mode_state = nil
-	end
-	env.git_center_open = (gc_open and not ld_open and not cr_open and not dm_open) or false
-
-	return true
 end
 
--- ============================================================================
--- ENVIRONMENT CRUD OPERATIONS
--- ============================================================================
+local function activate_project(env)
+	_G._fox_active_env_slot = env.slot
+	_G._fox_terminals = env.terminals
+	_G._fox_selected_terminal = env.selected_terminal or 1
+	sync_internal_state()
+	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+		if not is_transient_buffer(buf) then
+			local listed = M.is_buffer_in_current_environment(buf) and vim.b[buf].fox_env_listed ~= false
+			if vim.b[buf].fox_env_slot == nil and vim.api.nvim_buf_get_name(buf) == "" then
+				listed = false
+			end
+			if vim.bo[buf].buflisted ~= listed then
+				vim.bo[buf].buflisted = listed
+			end
+		end
+	end
+	local buf = vim.api.nvim_get_current_buf()
+	if not is_transient_buffer(buf) and vim.api.nvim_buf_get_name(buf) == "" then
+		vim.b[buf].fox_env_slot = env.slot
+		vim.bo[buf].buflisted = true
+	end
+end
+
+local function refresh_desktop()
+	for module, method in pairs({
+		["fox.ui.statusline_git"] = "invalidate",
+		["fox.ui.statusline"] = "refresh",
+		["fox.ui.tabline"] = "refresh",
+		["plugins.fox.tools.workspaces"] = "update_badge",
+	}) do
+		local loaded = package.loaded[module]
+		if type(loaded) == "table" and loaded[method] then
+			pcall(loaded[method])
+		end
+	end
+	vim.cmd.redrawtabline()
+	vim.cmd.redrawstatus()
+end
 
 --- Creates a new environment in `slot` pointing to `dir`.
 --- @param slot integer Target slot 1..9.
@@ -580,7 +466,9 @@ function M.create_environment(slot, dir, name, auto_switch)
 	end
 
 	-- Make sure slot 1 is captured if we are adding another environment
-	ensure_current_slot_initialized()
+	local current = ensure_current_slot_initialized()
+	desktop_for(current):capture(true)
+	local previous = _G._fox_environments[slot]
 
 	local cwd_name = vim.fn.fnamemodify(dir, ":t")
 	if cwd_name == "" then
@@ -598,11 +486,16 @@ function M.create_environment(slot, dir, name, auto_switch)
 		created_at = os.time(),
 		updated_at = os.time(),
 		buffers = {},
-		terminals = {},
-		neotree_open = false,
+		terminals = previous and previous.terminals or {},
+		selected_terminal = previous and previous.selected_terminal,
+		desktop = previous and previous.desktop or DesktopEnvironment.new(),
+		neotree_open = previous and previous.neotree_open or false,
 	}
 
 	_G._fox_environments[slot] = env
+	if slot == M.get_active_slot() then
+		_G._fox_terminals = env.terminals
+	end
 	sync_internal_state()
 	notify(string.format("Created Environment #%d: '%s' (%s)", slot, name, cwd_name))
 
@@ -626,14 +519,11 @@ function M.update_current_directory()
 		env.name = name
 	end
 	env.cwd, env.cwd_name = cwd, name
-	env.last_buffer, env.last_buffer_nr = nil, nil
 	env.updated_at = os.time()
 	sync_internal_state()
 end
 
---- Switches to the target environment slot.
---- Hyper-optimized for speed: sub-millisecond in-memory buffer swap, 0 disk I/O,
---- dirty-checked buffer visibility, async UI updates.
+--- Switches to the target environment's live desktop.
 --- @param target_slot integer Target slot 1..9.
 --- @param callback function|nil
 --- @return boolean ok
@@ -643,6 +533,9 @@ function M.switch_environment(target_slot, callback)
 		return false
 	end
 
+	if vim.g._fox_environment_switching then
+		return false
+	end
 	local cur_slot = M.get_active_slot()
 	if target_slot == cur_slot and _G._fox_environments[target_slot] then
 		local directory = _G._fox_environments[target_slot].cwd
@@ -666,273 +559,41 @@ function M.switch_environment(target_slot, callback)
 		return false
 	end
 
-	-- 1. Engage switching lock to suppress all cascading DirChanged events in other plugins
-	local previous_restore = M._restore_token
-	local restore_token = {}
-	M._restore_token = restore_token
+	if vim.fn.isdirectory(target_env.cwd) ~= 1 then
+		notify("Directory does not exist: " .. target_env.cwd, vim.log.levels.ERROR)
+		return false
+	end
+
+	local cur_env = ensure_current_slot_initialized()
+	local owner = DesktopEnvironment.owner(vim.api.nvim_get_current_tabpage())
+	if not owner or owner == cur_env.desktop then
+		M.update_current_directory()
+	end
+	snapshot_project(cur_env)
+	local source, target = desktop_for(cur_env), desktop_for(target_env)
+	local previous_cwd = vim.fn.getcwd(-1, -1)
 	vim.g._fox_environment_switching = true
-
-	-- 2. Fast in-memory snapshot of current environment (0 disk I/O, 0 deepcopy)
-	ensure_current_slot_initialized()
-	local cur_env = _G._fox_environments[cur_slot]
-	local query = package.loaded["fox.query"]
-	if query and cur_env then
-		cur_env.query_ui = query.leave_environment()
-	end
-	if cur_env then
-		snapshot_active_environment(cur_env, previous_restore and previous_restore.terminal_env == cur_env)
-	end
-
-	-- 3. Close open git center / diff panels (fast in-memory window close)
-	pcall(function()
-		local ld = package.loaded["plugins.fox.git.log_diff"]
-		if ld and ld.is_open and ld.is_open() then
-			pcall(ld.close)
+	local ok, err = source:MoveTo(target, function()
+		-- Existing tab/window local directories are part of the desktop.
+		if vim.fn.haslocaldir() == 0 then
+			vim.api.nvim_set_current_dir(target_env.cwd)
+		end
+		activate_project(target_env)
+	end, function()
+		activate_project(cur_env)
+		if vim.fn.haslocaldir() == 0 then
+			vim.api.nvim_set_current_dir(previous_cwd)
 		end
 	end)
-	pcall(function()
-		local cr = package.loaded["plugins.fox.git.conflict_resolver"]
-		if cr and cr.is_open and cr.is_open() then
-			pcall(cr.close)
-		end
-	end)
-	pcall(function()
-		local dm = package.loaded["plugins.fox.git.diff_mode"]
-		if dm and dm.is_open and dm.is_open() then
-			pcall(dm.close)
-		end
-	end)
-	pcall(function()
-		local gc = package.loaded["plugins.fox.git.git_center"]
-		if gc and gc.is_open and gc.is_open() then
-			pcall(gc.close_git_center or gc.close)
-		end
-	end)
-
-	-- 4. Dismiss visible terminals & swap terminal pool in place (shallow clone)
-	swap_terminal_pool(target_env.terminals)
-
-	-- 5. Change current directory with lock engaged
-	if target_env.cwd and vim.fn.isdirectory(target_env.cwd) == 1 then
-		pcall(vim.api.nvim_set_current_dir, target_env.cwd)
-	end
-	_G._fox_active_env_slot = target_slot
-	sync_internal_state()
-
-	-- 6. Single-pass dirty-checked buffer isolation (only mutate buflisted when state differs)
-	local target_norm_cwd = _normalized_cwds[target_slot]
-	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-		if vim.api.nvim_buf_is_valid(buf) and not is_transient_buffer(buf) then
-			local b_slot = vim.b[buf].fox_env_slot
-			if b_slot == nil and vim.bo[buf].buftype == "" then
-				local name = vim.api.nvim_buf_get_name(buf)
-				if name ~= "" and target_norm_cwd then
-					local norm_name = path.normalize(name)
-					if norm_name == target_norm_cwd or path.relative_to(norm_name, target_norm_cwd) ~= nil then
-						b_slot = target_slot
-					else
-						for s = 1, M.settings.max_slots do
-							if s ~= target_slot and _normalized_cwds[s] then
-								local other_cwd = _normalized_cwds[s]
-								if norm_name == other_cwd or path.relative_to(norm_name, other_cwd) ~= nil then
-									b_slot = s
-									break
-								end
-							end
-						end
-					end
-				end
-				vim.b[buf].fox_env_slot = b_slot
-			end
-
-			local should_be_listed = (b_slot == target_slot) and vim.b[buf].fox_env_listed ~= false
-			if vim.bo[buf].buflisted ~= should_be_listed then
-				vim.bo[buf].buflisted = should_be_listed
-			end
-		end
-	end
-
-	-- 7. Focus target buffer in O(1) if cached, or find candidate
-	local target_buf = nil
-	if
-		target_env.last_buffer_nr
-		and vim.api.nvim_buf_is_valid(target_env.last_buffer_nr)
-		and not is_transient_buffer(target_env.last_buffer_nr)
-		and vim.b[target_env.last_buffer_nr].fox_env_slot == target_slot
-	then
-		target_buf = target_env.last_buffer_nr
-	elseif target_env.last_buffer and target_env.last_buffer ~= "" then
-		for _, b in ipairs(vim.api.nvim_list_bufs()) do
-			if
-				vim.api.nvim_buf_is_valid(b)
-				and not is_transient_buffer(b)
-				and vim.api.nvim_buf_get_name(b) == target_env.last_buffer
-			then
-				target_buf = b
-				vim.b[b].fox_env_slot = target_slot
-				vim.bo[b].buflisted = true
-				break
-			end
-		end
-		if not target_buf and vim.fn.filereadable(target_env.last_buffer) == 1 then
-			pcall(vim.cmd, "edit " .. vim.fn.fnameescape(target_env.last_buffer))
-			target_buf = vim.api.nvim_get_current_buf()
-			vim.b[target_buf].fox_env_slot = target_slot
-			vim.bo[target_buf].buflisted = true
-		end
-	end
-
-	if not target_buf then
-		for _, b in ipairs(vim.api.nvim_list_bufs()) do
-			if
-				vim.api.nvim_buf_is_valid(b)
-				and vim.b[b].fox_env_slot == target_slot
-				and not is_transient_buffer(b)
-				and vim.bo[b].buflisted
-			then
-				target_buf = b
-				break
-			end
-		end
-	end
-
-	if
-		target_env.last_window
-		and vim.api.nvim_win_is_valid(target_env.last_window)
-		and vim.api.nvim_win_get_tabpage(target_env.last_window) == vim.api.nvim_get_current_tabpage()
-		and not is_transient_buffer(vim.api.nvim_win_get_buf(target_env.last_window))
-	then
-		vim.api.nvim_set_current_win(target_env.last_window)
-	else
-		for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
-			if not is_transient_buffer(vim.api.nvim_win_get_buf(win)) then
-				vim.api.nvim_set_current_win(win)
-				break
-			end
-		end
-	end
-	if target_buf then
-		pcall(vim.api.nvim_set_current_buf, target_buf)
-		target_env.last_buffer_nr = target_buf
-	else
-		vim.cmd("enew")
-		local fresh_b = vim.api.nvim_get_current_buf()
-		vim.b[fresh_b].fox_env_slot = target_slot
-		vim.bo[fresh_b].buflisted = true
-		target_env.last_buffer_nr = fresh_b
-	end
-
-	-- 8. Restore selected terminal slot
-	_G._fox_selected_terminal = target_env.selected_terminal or 1
-	local restore_win, restore_buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
-	local function schedule_restore(fn)
-		vim.schedule(function()
-			-- A newer switch or user-opened panel takes precedence over saved UI state.
-			if
-				M._restore_token == restore_token
-				and M.get_active_slot() == target_slot
-				and vim.api.nvim_get_current_win() == restore_win
-				and vim.api.nvim_get_current_buf() == restore_buf
-			then
-				fn()
-			end
-		end)
-	end
-	if target_env.terminal_open and _G.TerminalManager and _G.TerminalManager.open_terminal then
-		restore_token.terminal_env = target_env
-		vim.schedule(function()
-			if M._restore_token ~= restore_token or M.get_active_slot() ~= target_slot then
-				return
-			end
-			restore_token.terminal_env = nil
-			if #terminal_windows(target_slot) > 0 or not vim.api.nvim_win_is_valid(restore_win) then
-				return
-			end
-			if vim.api.nvim_get_current_win() == restore_win and vim.api.nvim_get_current_buf() == restore_buf then
-				_G.TerminalManager.open_terminal(target_env.selected_terminal)
-			else
-				vim.api.nvim_win_call(restore_win, function()
-					_G.TerminalManager.open_terminal(target_env.selected_terminal, false)
-				end)
-			end
-		end)
-	end
-
-	-- Restore the sidebar before Query creates its own tab.
-	if target_env.neotree_open then
-		restore_neotree(target_env.cwd)
-	elseif target_env.neotree_open == false and is_neotree_open() then
-		pcall(vim.cmd, "Neotree close")
-	end
-
-	-- 10. Statusline & bufferline refresh
-	pcall(function()
-		local git = package.loaded["fox.ui.statusline_git"]
-		if git then
-			git.invalidate()
-		end
-		local statusline = package.loaded["fox.ui.statusline"]
-		if statusline then
-			statusline.refresh()
-		end
-	end)
-
-	pcall(function()
-		local bui = package.loaded["fox.ui.tabline"]
-		if bui and bui.refresh then
-			bui.refresh()
-		end
-	end)
-
-	vim.cmd("redrawtabline")
-	vim.cmd("redrawstatus")
-
-	-- 11. Release switching lock
 	vim.g._fox_environment_switching = false
-
-	-- 12. Async restore git tools if they were open in target environment
-	if target_env.diff_mode_open then
-		schedule_restore(function()
-			local ok_dm, dm = pcall(require, "plugins.fox.git.diff_mode")
-			if ok_dm and dm.open then
-				pcall(dm.open)
-			end
-		end)
-	elseif target_env.log_diff_open then
-		schedule_restore(function()
-			local ok_ld, ld = pcall(require, "plugins.fox.git.log_diff")
-			if ok_ld and ld.open then
-				pcall(ld.open)
-			end
-		end)
-	elseif target_env.conflict_resolver_open then
-		schedule_restore(function()
-			local ok_cr, cr = pcall(require, "plugins.fox.git.conflict_resolver")
-			if ok_cr and cr.open then
-				pcall(cr.open, target_env.conflict_resolver_file)
-			end
-		end)
-	elseif target_env.git_center_open then
-		schedule_restore(function()
-			local ok_gc, gc = pcall(require, "plugins.fox.git.git_center")
-			if ok_gc and gc.open_git_center then
-				pcall(gc.open_git_center)
-			end
-		end)
+	if not ok then
+		notify("Could not switch desktop: " .. tostring(err), vim.log.levels.ERROR)
+		return false
 	end
 
-	pcall(function()
-		local ws = package.loaded["plugins.fox.tools.workspaces"] or _G.Workspaces
-		if ws and ws.update_badge then
-			ws.update_badge()
-		end
-	end)
-
-	notify(string.format("🌿 Active Environment: #%d (%s)", target_slot, target_env.name or target_env.cwd_name))
-	if query then
-		query.enter_environment(target_env.query_ui)
-		target_env.query_ui = nil
-	end
+	refresh_desktop()
+	vim.api.nvim_exec_autocmds("User", { pattern = "FoxDesktopEnter", modeline = false, data = { slot = target_slot } })
+	notify(string.format("Active Environment: #%d (%s)", target_slot, target_env.name or target_env.cwd_name))
 	if callback then
 		callback()
 	end
@@ -953,7 +614,7 @@ function M.close_environment(slot, callback)
 		return
 	end
 	local query = package.loaded["fox.query"]
-	if query and not query.can_replace(env.cwd) then
+	if query and not query.can_replace(env.cwd, env.desktop) then
 		return
 	end
 
@@ -969,72 +630,57 @@ function M.close_environment(slot, callback)
 		return
 	end
 
-	-- 1. Stop scoped LSPs
-	if query and not query.close_root(env.cwd) then
-		return
-	end
-	M.stop_environment_lsps(env)
-
-	-- 2. Kill scoped terminals
-	kill_environment_terminals(env)
-
-	-- 3. Delete buffers belonging to this slot
-	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-		if vim.api.nvim_buf_is_valid(buf) then
-			if vim.b[buf].fox_env_slot == slot then
-				pcall(vim.api.nvim_buf_delete, buf, { force = true })
-			end
-		end
-	end
-
-	-- 5. Remove slot
-	_G._fox_environments[slot] = nil
-	sync_internal_state()
-
-	-- 6. If we closed the active slot, switch to another remaining slot
-	if slot == M.get_active_slot() then
-		local next_slot = nil
+	local active = slot == M.get_active_slot()
+	local terminals = env.terminals
+	if active then
+		desktop_for(env):capture(true)
+		snapshot_project(env)
+		local next_slot
 		for s = 1, M.settings.max_slots do
-			if _G._fox_environments[s] ~= nil then
+			if s ~= slot and _G._fox_environments[s] then
 				next_slot = s
 				break
 			end
 		end
-
 		if next_slot then
-			M.switch_environment(next_slot)
-		else
-			-- No other environments active: reset to single editor mode
-			_G._fox_active_env_slot = 1
-			sync_internal_state()
-			pcall(vim.cmd, "silent! only")
-			vim.cmd("enew")
-			pcall(function()
-				local statusline = package.loaded["fox.ui.statusline"]
-				if statusline then
-					statusline.refresh()
-				end
-			end)
-			vim.cmd("redrawtabline")
-			vim.cmd("redrawstatus")
-		end
-	else
-		pcall(function()
-			local statusline = package.loaded["fox.ui.statusline"]
-			if statusline then
-				statusline.refresh()
+			if not M.switch_environment(next_slot) then
+				return
 			end
-		end)
-		vim.cmd("redrawtabline")
-		vim.cmd("redrawstatus")
+		else
+			vim.cmd("noautocmd tabnew")
+		end
 	end
 
-	pcall(function()
-		local ws = package.loaded["plugins.fox.tools.workspaces"] or _G.Workspaces
-		if ws and ws.update_badge then
-			ws.update_badge()
+	if query and not query.close_root(env.cwd, env.desktop) then
+		return
+	end
+	M.stop_environment_lsps(env)
+	if env.desktop then
+		env.desktop:destroy()
+	end
+	for _, pool in ipairs({ env.terminals, terminals }) do
+		for _, term in pairs(pool) do
+			if term.buf and vim.api.nvim_buf_is_valid(term.buf) then
+				vim.api.nvim_buf_delete(term.buf, { force = true })
+			end
 		end
-	end)
+	end
+	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+		if vim.b[buf].fox_env_slot == slot then
+			if #vim.fn.win_findbuf(buf) == 0 then
+				pcall(vim.api.nvim_buf_delete, buf, { force = true })
+			else
+				vim.b[buf].fox_env_slot = nil
+			end
+		end
+	end
+
+	_G._fox_environments[slot] = nil
+	if active and M.get_active_slot() == slot then
+		_G._fox_active_env_slot, _G._fox_terminals, _G._fox_selected_terminal = 1, {}, 1
+	end
+	sync_internal_state()
+	refresh_desktop()
 	notify(string.format("Environment #%d ('%s') closed.", slot, env.name))
 	if callback then
 		callback()
@@ -1648,18 +1294,13 @@ function M.setup()
 		table.insert(slot_keys, string.format("\x1b[27;6;%d~", 48 + slot))
 
 		for _, k in ipairs(slot_keys) do
-			vim.keymap.set(
-				{ "n", "i", "v", "t" },
-				k,
-				from_any_mode(function()
-					M.switch_environment(slot)
-				end),
-				{
-					noremap = true,
-					silent = true,
-					desc = "Switch to Environment #" .. slot,
-				}
-			)
+			vim.keymap.set({ "n", "i", "v", "t" }, k, function()
+				M.switch_environment(slot)
+			end, {
+				noremap = true,
+				silent = true,
+				desc = "Switch to Environment #" .. slot,
+			})
 		end
 	end
 
@@ -1695,14 +1336,72 @@ function M.setup()
 		end,
 	})
 
+	local desktop_group = vim.api.nvim_create_augroup("FoxDesktopEnvironment", { clear = true })
+	vim.api.nvim_create_autocmd("TabNew", {
+		group = desktop_group,
+		callback = function()
+			local desktop = DesktopEnvironment.current()
+			if desktop then
+				desktop.tabs[vim.api.nvim_get_current_tabpage()] = true
+			end
+		end,
+	})
+	vim.api.nvim_create_autocmd("TabLeave", {
+		group = desktop_group,
+		callback = function()
+			local desktop = DesktopEnvironment.current()
+			if desktop then
+				desktop:capture(true)
+			end
+		end,
+	})
+	vim.api.nvim_create_autocmd("TabEnter", {
+		group = desktop_group,
+		callback = function()
+			if vim.g._fox_environment_switching then
+				return
+			end
+			local tab = vim.api.nvim_get_current_tabpage()
+			local owner = DesktopEnvironment.owner(tab)
+			if owner and not DesktopEnvironment.is_active(owner) then
+				for slot, env in pairs(_G._fox_environments) do
+					if env.desktop == owner then
+						owner.tab, owner.focus = tab, vim.api.nvim_get_current_win()
+						M.switch_environment(slot)
+						break
+					end
+				end
+			end
+		end,
+	})
+	local capture_queued = false
+	vim.api.nvim_create_autocmd({ "WinNew", "WinClosed", "WinResized", "WinEnter", "BufWinEnter", "TabClosed" }, {
+		group = desktop_group,
+		callback = function()
+			if capture_queued or not DesktopEnvironment.current() then
+				return
+			end
+			capture_queued = true
+			vim.schedule(function()
+				capture_queued = false
+				local desktop = DesktopEnvironment.current()
+				if desktop then
+					desktop:capture(true)
+				end
+			end)
+		end,
+	})
+
 	vim.api.nvim_create_autocmd("DirChanged", {
 		group = vim.api.nvim_create_augroup("FoxEnvironmentsDirectory", { clear = true }),
 		callback = function()
-			if not vim.g._fox_environment_switching then
+			local owner = DesktopEnvironment.owner(vim.api.nvim_get_current_tabpage())
+			if not vim.g._fox_environment_switching and (not owner or DesktopEnvironment.is_active(owner)) then
 				M.update_current_directory()
 			end
 		end,
 	})
+	M.get_desktop()
 end
 
 -- Export global reference for legacy/cross-module access

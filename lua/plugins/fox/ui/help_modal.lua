@@ -14,6 +14,8 @@
 --   - Usable with <F1> across Normal, Visual, Insert, and Terminal modes.
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local ui = require("fox.core.ui")
 local zindex = require("fox.core.z_index")
 
@@ -28,7 +30,7 @@ M.settings = {
 }
 
 --- Active session state.
-local state = {
+local state = DesktopEnvironment.panel_state({
 	is_open = false,
 	left_buf = nil,
 	left_win = nil,
@@ -37,7 +39,7 @@ local state = {
 	active_topic_id = nil,
 	topics = {},
 	augroup = nil,
-}
+})
 
 -- -----------------------------------------------------------------------------
 -- 1. Topics Definition
@@ -742,10 +744,10 @@ function M.close()
 	end
 
 	if state.left_win and vim.api.nvim_win_is_valid(state.left_win) then
-		pcall(vim.api.nvim_win_close, state.left_win, true)
+		pcall(DesktopEnvironment.close_window, state.left_win, true)
 	end
 	if state.right_win and vim.api.nvim_win_is_valid(state.right_win) then
-		pcall(vim.api.nvim_win_close, state.right_win, true)
+		pcall(DesktopEnvironment.close_window, state.right_win, true)
 	end
 
 	if state.left_buf and vim.api.nvim_buf_is_valid(state.left_buf) then
@@ -807,7 +809,7 @@ function M.open()
 	vim.api.nvim_buf_set_lines(state.left_buf, 0, -1, false, index_lines)
 	vim.bo[state.left_buf].modifiable = false
 
-	state.left_win = vim.api.nvim_open_win(state.left_buf, true, {
+	state.left_win = DesktopEnvironment.open_window(state.left_buf, true, {
 		relative = "editor",
 		row = geo.row,
 		col = geo.left_col,
@@ -823,7 +825,7 @@ function M.open()
 	-- Create Right Cheatsheet Buffer & Win
 	state.right_buf = ui.scratch_buffer({ modifiable = true, filetype = "foxcheatsheet" })
 	vim.b[state.right_buf].fox_help_modal = true
-	state.right_win = vim.api.nvim_open_win(state.right_buf, false, {
+	state.right_win = DesktopEnvironment.open_window(state.right_buf, false, {
 		relative = "editor",
 		row = geo.row,
 		col = geo.right_col,
@@ -846,7 +848,7 @@ function M.open()
 	pcall(vim.api.nvim_win_set_cursor, state.left_win, { 3, 2 })
 	render_cheatsheet(state.topics[1])
 
-	state.augroup = vim.api.nvim_create_augroup("FoxHelpModal", { clear = true })
+	state.augroup = DesktopEnvironment.augroup("FoxHelpModal")
 
 	-- Live cheatsheet preview on CursorMoved
 	vim.api.nvim_create_autocmd("CursorMoved", {

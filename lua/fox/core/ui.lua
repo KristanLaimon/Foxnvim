@@ -18,6 +18,7 @@
 --   ui.close_on_keys(buf, win)
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
 local M = {}
 
 -- ---------------------------------------------------------------------------
@@ -167,7 +168,7 @@ function M.float(buf_or_opts, maybe_opts)
 		win_opts.zindex = z_val
 	end
 
-	local win = vim.api.nvim_open_win(buf, opts.focus ~= false, win_opts)
+	local win = DesktopEnvironment.open_window(buf, opts.focus ~= false, win_opts)
 	z_index.register(name, win, { zindex = z_val, parent = opts.parent, offset = opts.offset })
 
 	if opts.close_on_keys or opts.close_keys then
@@ -186,7 +187,7 @@ function M.close_on_keys(buf, win, keys)
 	for _, key in ipairs(keys or M.close_keys) do
 		vim.keymap.set("n", key, function()
 			if vim.api.nvim_win_is_valid(win) then
-				pcall(vim.api.nvim_win_close, win, true)
+				pcall(DesktopEnvironment.close_window, win, true)
 			end
 		end, { buffer = buf, nowait = true, silent = true })
 	end
@@ -197,7 +198,7 @@ end
 --- @param win integer|nil Window handle.
 function M.close(win)
 	if win and vim.api.nvim_win_is_valid(win) then
-		pcall(vim.api.nvim_win_close, win, true)
+		pcall(DesktopEnvironment.close_window, win, true)
 	end
 end
 
@@ -302,7 +303,7 @@ function M.resize_dual_panel(opts)
 	})
 
 	-- Update Left Window
-	pcall(vim.api.nvim_win_set_config, left_win, {
+	pcall(DesktopEnvironment.update_window, left_win, {
 		relative = "editor",
 		row = geo.row,
 		col = geo.left_col,
@@ -312,7 +313,7 @@ function M.resize_dual_panel(opts)
 
 	-- Update Right Window
 	if right_win and vim.api.nvim_win_is_valid(right_win) then
-		pcall(vim.api.nvim_win_set_config, right_win, {
+		pcall(DesktopEnvironment.update_window, right_win, {
 			relative = "editor",
 			row = geo.row,
 			col = geo.right_col,
@@ -324,7 +325,7 @@ function M.resize_dual_panel(opts)
 	-- Update Tab Window (if present)
 	if opts.tab_win and vim.api.nvim_win_is_valid(opts.tab_win) then
 		local t_width = opts.tab_full_width and (geo.total_width + 2) or (geo.left_width + 2)
-		pcall(vim.api.nvim_win_set_config, opts.tab_win, {
+		pcall(DesktopEnvironment.update_window, opts.tab_win, {
 			relative = "editor",
 			row = geo.row - 1,
 			col = geo.left_col - 1,

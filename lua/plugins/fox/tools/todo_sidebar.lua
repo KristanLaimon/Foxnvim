@@ -47,6 +47,8 @@
 --   ?                -- Toggle keyboard shortcuts help
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local lazy_req = require("fox.core.lazy_require")
 local project = lazy_req("fox.core.project")
 
@@ -103,7 +105,7 @@ M.TAG_ORDER = {
 }
 
 --- Internal state
-M.state = {
+M.state = DesktopEnvironment.panel_state({
 	win = nil,
 	buf = nil,
 	last_code_win = nil,
@@ -114,7 +116,7 @@ M.state = {
 	is_scanning = false,
 	show_help = false,
 	row_map = {},
-}
+})
 
 local NS = vim.api.nvim_create_namespace("fox_todo_sidebar")
 
@@ -324,41 +326,49 @@ function M.scan(opts, on_done)
 		root_dir,
 	}
 
+	local scan_win = M.state.win or vim.api.nvim_get_current_win()
+	local function finish_scan(obj)
+		M.state.is_scanning = false
+		if obj.code ~= 0 and obj.code ~= 1 then
+			-- Ripgrep failed or missing; fallback to active buffer
+			vim.notify("Ripgrep scan failed, falling back to open buffers", vim.log.levels.WARN, {
+				title = M.settings.notify_title,
+			})
+			M.state.items = {}
+			M.render()
+			return
+		end
+
+		local stdout = obj.stdout or ""
+		local raw_lines = vim.split(stdout, "\n", { trimempty = true })
+		local items = {}
+
+		for _, l in ipairs(raw_lines) do
+			local item = M.parse_comment_line(l)
+			if item then
+				-- Make file path relative to project root
+				local rel = item.file
+				if rel:sub(1, #root_dir) == root_dir then
+					rel = rel:sub(#root_dir + 2)
+				end
+				item.file = rel
+				table.insert(items, item)
+			end
+		end
+
+		M.state.items = items
+		if on_done then
+			on_done(items)
+		end
+		M.render()
+	end
 	vim.system(cmd, { text = true }, function(obj)
 		vim.schedule(function()
-			M.state.is_scanning = false
-			if obj.code ~= 0 and obj.code ~= 1 then
-				-- Ripgrep failed or missing; fallback to active buffer
-				vim.notify("Ripgrep scan failed, falling back to open buffers", vim.log.levels.WARN, {
-					title = M.settings.notify_title,
-				})
-				M.state.items = {}
-				M.render()
-				return
+			if vim.api.nvim_win_is_valid(scan_win) then
+				DesktopEnvironment.window_call(scan_win, function()
+					finish_scan(obj)
+				end)
 			end
-
-			local stdout = obj.stdout or ""
-			local raw_lines = vim.split(stdout, "\n", { trimempty = true })
-			local items = {}
-
-			for _, l in ipairs(raw_lines) do
-				local item = M.parse_comment_line(l)
-				if item then
-					-- Make file path relative to project root
-					local rel = item.file
-					if rel:sub(1, #root_dir) == root_dir then
-						rel = rel:sub(#root_dir + 2)
-					end
-					item.file = rel
-					table.insert(items, item)
-				end
-			end
-
-			M.state.items = items
-			if on_done then
-				on_done(items)
-			end
-			M.render()
 		end)
 	end)
 end
@@ -393,7 +403,7 @@ function M.open_window()
 	local total_cols = vim.o.columns
 	local width = math.min(52, math.max(36, math.floor(total_cols * 0.28)))
 
-	local win = vim.api.nvim_open_win(buf, true, {
+	local win = DesktopEnvironment.open_window(buf, true, {
 		win = -1,
 		split = "right",
 		width = width,
@@ -880,7 +890,7 @@ end
 --- Closes the right sidebar cleanly.
 function M.close()
 	if M.state.win and vim.api.nvim_win_is_valid(M.state.win) then
-		pcall(vim.api.nvim_win_close, M.state.win, true)
+		pcall(DesktopEnvironment.close_window, M.state.win, true)
 	end
 	M.state.win = nil
 	M.state.buf = nil

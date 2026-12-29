@@ -10,6 +10,8 @@
 --   * Web links (`http://...` or `https://...`) open in the system default web browser.
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local lazy_req = require("fox.core.lazy_require")
 local path = lazy_req("fox.core.path")
 
@@ -221,7 +223,7 @@ local function open_local_file_link(target, current_win, buf_dir)
 
 	-- Close float window if called from float/hover window
 	if current_win and is_float_win(current_win) then
-		pcall(vim.api.nvim_win_close, current_win, true)
+		pcall(DesktopEnvironment.close_window, current_win, true)
 	end
 
 	if not exists then
@@ -299,7 +301,7 @@ end
 function M.close_hover()
 	local winid = vim.api.nvim_get_current_win()
 	if is_float_win(winid) then
-		pcall(vim.api.nvim_win_close, winid, true)
+		pcall(DesktopEnvironment.close_window, winid, true)
 	end
 end
 

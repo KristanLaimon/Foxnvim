@@ -38,6 +38,7 @@ local store = lazy_req("fox.core.store")
 local path_util = lazy_req("fox.core.path")
 local review = lazy_req("plugins.fox.git.review")
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
 local M = {}
 
 M.ns_files = vim.api.nvim_create_namespace("fox_git_log_diff_files")
@@ -52,38 +53,54 @@ M.settings = {
 	notify_title = "Git Log Diff",
 }
 
-M.state = {
-	is_open = false,
-	cwd = nil,
-	tab = nil,
-	prev_win = nil,
-	prev_tab = nil,
-	mode = "branch", -- "branch" | "all"
-	branch = "HEAD",
-	current_branch = "HEAD",
-	commits = {},
-	active_commit_idx = 1,
-	active_commit_hash = nil,
-	files = {},
-	active_file_idx = 1,
-	active_file = nil,
-	history_file = nil,
-	last_left_win = nil,
-	last_right_win = nil,
-	files_win = nil,
-	files_buf = nil,
-	logs_win = nil,
-	logs_buf = nil,
-	before_win = nil,
-	before_buf = nil,
-	after_win = nil,
-	after_buf = nil,
-	left_ratio = 0.25,
-	top_ratio = 0.40,
-	line_to_commit_idx = {},
-	commit_idx_to_line = {},
-	line_to_file_idx = {},
-}
+local panel_state = DesktopEnvironment.scoped({
+	value = {
+		is_open = false,
+		cwd = nil,
+		tab = nil,
+		prev_win = nil,
+		prev_tab = nil,
+		mode = "branch", -- "branch" | "all"
+		branch = "HEAD",
+		current_branch = "HEAD",
+		commits = {},
+		active_commit_idx = 1,
+		active_commit_hash = nil,
+		files = {},
+		active_file_idx = 1,
+		active_file = nil,
+		history_file = nil,
+		last_left_win = nil,
+		last_right_win = nil,
+		files_win = nil,
+		files_buf = nil,
+		logs_win = nil,
+		logs_buf = nil,
+		before_win = nil,
+		before_buf = nil,
+		after_win = nil,
+		after_buf = nil,
+		left_ratio = 0.25,
+		top_ratio = 0.40,
+		line_to_commit_idx = {},
+		commit_idx_to_line = {},
+		line_to_file_idx = {},
+	},
+})
+setmetatable(M, {
+	__index = function(_, key)
+		if key == "state" then
+			return panel_state().value
+		end
+	end,
+	__newindex = function(self, key, value)
+		if key == "state" then
+			panel_state().value = value
+		else
+			rawset(self, key, value)
+		end
+	end,
+})
 
 local function notify(msg, level)
 	vim.notify(msg, level or vim.log.levels.INFO, { title = M.settings.notify_title })
@@ -520,7 +537,7 @@ function M.render_files_list()
 	if win and vim.api.nvim_win_is_valid(win) then
 		local cur_commit = M.state.commits[M.state.active_commit_idx]
 		local sha_str = cur_commit and cur_commit.hash or "none"
-		vim.api.nvim_win_set_config(win, {
+		DesktopEnvironment.update_window(win, {
 			title = string.format(" 📁 Files (%d) │ Commit: %s │ [Tab]: Focus ", #M.state.files, sha_str),
 			title_pos = "center",
 		})
@@ -646,7 +663,7 @@ function M.render_logs_list()
 	end
 
 	if win and vim.api.nvim_win_is_valid(win) then
-		vim.api.nvim_win_set_config(win, {
+		DesktopEnvironment.update_window(win, {
 			title = string.format(" 📜 Commits (%d) │ [a]: Toggle --all │ [b]: Branch ", total_commits),
 			title_pos = "center",
 		})
@@ -719,13 +736,13 @@ function M.render_diff_panes()
 	M.state.current_hunk_idx = 1
 
 	if before_win and vim.api.nvim_win_is_valid(before_win) then
-		vim.api.nvim_win_set_config(before_win, {
+		DesktopEnvironment.update_window(before_win, {
 			title = string.format(" ◀ Before Code (%s~1) │ %s ", commit.hash, file_item.filepath),
 			title_pos = "center",
 		})
 	end
 	if after_win and vim.api.nvim_win_is_valid(after_win) then
-		vim.api.nvim_win_set_config(after_win, {
+		DesktopEnvironment.update_window(after_win, {
 			title = string.format(" ▶ After Code (%s) │ %s ", commit.hash, file_item.filepath),
 			title_pos = "center",
 		})
@@ -1033,7 +1050,7 @@ function M.show_help()
 		for _, k in ipairs({ "q", "<Esc>", "<CR>", "<Space>", "?", "<F1>", "<C-?>", "<C-/>", "<C-_>" }) do
 			vim.keymap.set({ "n", "v" }, k, function()
 				if vim.api.nvim_win_is_valid(h_win) then
-					pcall(vim.api.nvim_win_close, h_win, true)
+					pcall(DesktopEnvironment.close_window, h_win, true)
 				end
 			end, { buffer = h_buf, silent = true, nowait = true })
 		end
@@ -1192,7 +1209,7 @@ function M.open(opts)
 	vim.bo[files_buf].swapfile = false
 	vim.bo[files_buf].buflisted = false
 
-	local files_win = vim.api.nvim_open_win(files_buf, false, {
+	local files_win = DesktopEnvironment.open_window(files_buf, false, {
 		win = base_win,
 		split = "left",
 		width = left_w,
@@ -1214,7 +1231,7 @@ function M.open(opts)
 	vim.bo[logs_buf].swapfile = false
 	vim.bo[logs_buf].buflisted = false
 
-	local logs_win = vim.api.nvim_open_win(logs_buf, false, {
+	local logs_win = DesktopEnvironment.open_window(logs_buf, false, {
 		win = files_win,
 		split = "below",
 		height = total_h - files_h - 2,
@@ -1264,7 +1281,7 @@ function M.open(opts)
 	vim.bo[after_buf].swapfile = false
 	vim.bo[after_buf].buflisted = false
 
-	local after_win = vim.api.nvim_open_win(after_buf, false, {
+	local after_win = DesktopEnvironment.open_window(after_buf, false, {
 		win = before_win,
 		split = "right",
 		width = half_w,
@@ -1498,13 +1515,13 @@ function M.open(opts)
 	end
 
 	-- Cursor movement sync
-	local augroup = vim.api.nvim_create_augroup("FoxGitLogDiffSync", { clear = true })
+	local augroup = DesktopEnvironment.augroup("FoxGitLogDiffSync")
 	vim.api.nvim_create_autocmd("CursorMoved", {
 		group = augroup,
 		buffer = files_buf,
 		callback = function()
 			vim.schedule(function()
-				if not M.is_open() or not (files_win and vim.api.nvim_win_is_valid(files_win)) then
+				if M.state.files_win ~= files_win or not M.is_open() or not vim.api.nvim_win_is_valid(files_win) then
 					return
 				end
 				local row = vim.api.nvim_win_get_cursor(files_win)[1]
@@ -1521,7 +1538,7 @@ function M.open(opts)
 		buffer = logs_buf,
 		callback = function()
 			vim.schedule(function()
-				if not M.is_open() or not (logs_win and vim.api.nvim_win_is_valid(logs_win)) then
+				if M.state.logs_win ~= logs_win or not M.is_open() or not vim.api.nvim_win_is_valid(logs_win) then
 					return
 				end
 				local row = vim.api.nvim_win_get_cursor(logs_win)[1]

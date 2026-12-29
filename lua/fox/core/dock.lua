@@ -17,6 +17,7 @@
 --   local task_win, term_win = dock.find()
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
 local M = {}
 local query_layouts = {}
 
@@ -233,7 +234,7 @@ function M.open(opts)
 		end
 		local buf = vim.api.nvim_create_buf(false, true)
 		vim.bo[buf].bufhidden = "wipe"
-		vim.api.nvim_open_win(buf, true, { split = "below", win = -1, height = height })
+		DesktopEnvironment.open_window(buf, true, { split = "below", win = -1, height = height })
 	elseif opts.prefer == "terminal" then
 		if term_win then
 			vim.api.nvim_set_current_win(term_win)

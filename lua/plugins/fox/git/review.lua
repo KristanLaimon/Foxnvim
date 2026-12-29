@@ -21,6 +21,8 @@
 --   git state changes (staging/unstaging the same file keeps annotations).
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local lazy_req = require("fox.core.lazy_require")
 local path_util = lazy_req("fox.core.path")
 
@@ -342,7 +344,7 @@ local function session_select(title, choices, callback, after_export)
 	local function select_choice()
 		local choice = choices[vim.api.nvim_win_get_cursor(win)[1] - first_choice + 1]
 		if choice then
-			vim.api.nvim_win_close(win, true)
+			DesktopEnvironment.close_window(win, true)
 			callback(choice)
 		end
 	end
@@ -599,7 +601,7 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd, existing, on_sa
 			return
 		end
 		local ann_type = ANNOTATION_TYPES[current_type_idx]
-		vim.api.nvim_win_set_config(win, {
+		DesktopEnvironment.update_window(win, {
 			title = string.format(
 				" %s [%s] L%d (Enter:save Ctrl-J:newline Esc:normal/cancel%s) ",
 				existing and "Edit" or "Add",
@@ -680,7 +682,7 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd, existing, on_sa
 		-- Stop insert mode and close the float window
 		if vim.api.nvim_win_is_valid(win) then
 			vim.cmd("stopinsert")
-			pcall(vim.api.nvim_win_close, win, true)
+			pcall(DesktopEnvironment.close_window, win, true)
 		end
 		if vim.api.nvim_buf_is_valid(buf) then
 			pcall(function()
@@ -720,7 +722,7 @@ function M.open_inline_annotation_input(file_path, line_nr, cwd, existing, on_sa
 	local width = math.max(1, math.min(110, vim.o.columns - 4))
 	local height = 3
 	-- Buffer anchoring accounts for scrolling, folds, wrapping and diff virtual lines.
-	win = vim.api.nvim_open_win(buf, true, {
+	win = DesktopEnvironment.open_window(buf, true, {
 		relative = "win",
 		win = orig_win,
 		bufpos = { cursor[1] - 1, 0 },

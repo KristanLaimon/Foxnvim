@@ -130,9 +130,10 @@ t.describe("Query SQL editor split", function()
 			local popup = view.result_popup
 			assert(environments.switch_environment(second))
 			t.expect(vim.api.nvim_win_get_config(popup).hide).toBe(true)
-			t.expect(vim.api.nvim_win_is_valid(owner)).toBe(false)
+			t.expect(vim.api.nvim_win_is_valid(owner)).toBe(true)
+			t.expect(vim.fn.bufwinid(sql)).toBe(-1)
 			assert(environments.switch_environment(first))
-			owner = view.sql_win
+			t.expect(view.sql_win).toBe(owner)
 			t.expect(not vim.api.nvim_win_get_config(popup).hide).toBe(true)
 			t.expect(vim.api.nvim_get_current_win()).toBe(popup)
 			t.expect(vim.api.nvim_win_get_buf(owner)).toBe(sql)

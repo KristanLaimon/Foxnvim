@@ -30,21 +30,22 @@ local store = lazy_req("fox.core.store")
 local path = lazy_req("fox.core.path")
 local project = lazy_req("fox.core.project")
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
 local M = {}
 
 --- Currently active loaded workspace record.
-M.current_workspace = nil
+local workspace_state = DesktopEnvironment.panel_state({})
 
 --- Returns the currently active workspace record, or nil.
 --- @return table|nil
 function M.get_active_workspace()
-	return M.current_workspace
+	return workspace_state.current_workspace
 end
 
 --- Sets the active workspace record.
 --- @param ws table|nil
 function M.set_active_workspace(ws)
-	M.current_workspace = ws
+	workspace_state.current_workspace = ws
 end
 
 -- ============================================================================
@@ -423,7 +424,7 @@ end
 --- True when neo-tree occupies any window.
 --- @return boolean
 local function is_neotree_open()
-	for _, win in ipairs(vim.api.nvim_list_wins()) do
+	for _, win in ipairs(DesktopEnvironment.active_windows()) do
 		if vim.api.nvim_win_is_valid(win) and is_neotree_buffer(vim.api.nvim_win_get_buf(win)) then
 			return true
 		end
@@ -434,7 +435,7 @@ end
 --- Deletes every neo-tree buffer, so `mksession!` cannot serialize a dead one.
 local function purge_neotree_buffers()
 	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-		if is_neotree_buffer(buf) then
+		if is_neotree_buffer(buf) and not DesktopEnvironment.buffer_is_parked(buf) then
 			pcall(vim.api.nvim_buf_delete, buf, { force = true })
 		end
 	end
@@ -488,20 +489,26 @@ end
 --- @return boolean neotree_was_open Whether neo-tree should reopen on load.
 local function save_session_file(session_path, ws_name)
 	local query = package.loaded["fox.query"]
-	local restore_query = query and query.suspend()
+	local restore_query = query and query.suspend(true)
+	local session_options = vim.o.sessionoptions
 	vim.opt.sessionoptions = M.settings.session_options
+	if #DesktopEnvironment.active_tabs() < #vim.api.nvim_list_tabpages() then
+		-- Neovim can serialize all tabs or the current tab.
+		vim.opt.sessionoptions:remove({ "tabpages", "buffers" })
+	end
 
 	local neotree_was_open = is_neotree_open()
 	pcall(vim.cmd, "Neotree close")
 
-	for _, win in ipairs(vim.api.nvim_list_wins()) do
+	for _, win in ipairs(DesktopEnvironment.active_windows()) do
 		if vim.api.nvim_win_is_valid(win) and is_transient_buffer(vim.api.nvim_win_get_buf(win)) then
-			pcall(vim.api.nvim_win_close, win, true)
+			pcall(DesktopEnvironment.close_window, win, true)
 		end
 	end
 	purge_neotree_buffers()
 
 	local ok, err = pcall(vim.cmd, "mksession! " .. vim.fn.fnameescape(session_path))
+	vim.o.sessionoptions = session_options
 	if restore_query then
 		restore_query()
 	end
@@ -578,7 +585,8 @@ function M.save_workspace(name, callback)
 		local snapshot = {
 			updated_at = os.time(),
 			buffers = get_current_buffers(),
-			tab_count = #vim.api.nvim_list_tabpages(),
+			tab_count = #DesktopEnvironment.active_tabs() < #vim.api.nvim_list_tabpages() and 1
+				or #vim.api.nvim_list_tabpages(),
 			session_file = session_path,
 			neotree_open = neotree_open,
 			terminal_open = terminal_slot ~= nil,
@@ -603,7 +611,7 @@ function M.save_workspace(name, callback)
 		end
 
 		save_index(index, cwd)
-		M.current_workspace = ws_item or index[#index]
+		workspace_state.current_workspace = ws_item or index[#index]
 		pcall(M.update_badge)
 		notify("Workspace '" .. ws_name .. "' saved successfully!")
 		if callback then
@@ -695,6 +703,49 @@ local function resolve_load_target(index, identifier)
 	return nil
 end
 
+-- Generated sessions use absolute tab numbers and :tabonly. With parked
+-- desktops, restore the session into the active desktop's own tab range.
+local function source_session(file)
+	local tabs = DesktopEnvironment.active_tabs()
+	if #tabs == #vim.api.nvim_list_tabpages() then
+		vim.cmd.source(file)
+		return
+	end
+	local lines = vim.fn.readfile(file)
+	local current = vim.api.nvim_get_current_tabpage()
+	for _, tab in ipairs(tabs) do
+		if tab ~= current then
+			vim.cmd.tabclose({ range = { vim.api.nvim_tabpage_get_number(tab) }, bang = true })
+		end
+	end
+	vim.cmd("tabmove $")
+	local offset = vim.api.nvim_tabpage_get_number(current) - 1
+	for index, line in ipairs(lines) do
+		if line == "silent tabonly" then
+			lines[index] = ""
+		elseif line == 'let v:this_session=expand("<sfile>:p")' then
+			lines[index] = "let v:this_session=" .. vim.fn.string(file)
+		elseif line:match("^let s:sx = ") then
+			lines[index] = "let s:sx = " .. vim.fn.string(vim.fn.fnamemodify(file, ":r") .. "x.vim")
+		elseif line == "tabrewind" then
+			lines[index] = "tabnext " .. (offset + 1)
+		else
+			local tab_number = tonumber(line:match("^tabnext (%d+)$"))
+			if tab_number then
+				lines[index] = "tabnext " .. (offset + tab_number)
+			end
+		end
+	end
+	local temporary = vim.fn.tempname() .. ".vim"
+	vim.fn.writefile(lines, temporary)
+	local ok, err = pcall(vim.cmd.source, temporary)
+	vim.fn.delete(temporary)
+	vim.v.this_session = file
+	if not ok then
+		error(err, 0)
+	end
+end
+
 --- Restores a workspace: switches directory, sources the session, and rebuilds
 --- the neo-tree / terminal state around it.
 ---
@@ -746,7 +797,7 @@ function M.load_workspace(ws_or_identifier)
 	-- switching projects clears them, because they belong to the old root.
 	local is_same_project = path.equals(vim.fn.getcwd(), target.cwd or vim.fn.getcwd())
 	if query then
-		local restore_query = query.suspend()
+		local restore_query = query.suspend(true)
 		restore_query(false)
 	end
 
@@ -761,22 +812,23 @@ function M.load_workspace(ws_or_identifier)
 		if
 			vim.api.nvim_buf_is_valid(buf)
 			and not vim.b[buf].fox_query_root
+			and not DesktopEnvironment.buffer_is_parked(buf)
 			and not (is_same_project and is_transient_buffer(buf))
 		then
 			pcall(vim.api.nvim_buf_delete, buf, { force = true })
 		end
 	end
 
-	local ok, err = pcall(vim.cmd, "source " .. vim.fn.fnameescape(session_file))
+	local ok, err = pcall(source_session, session_file)
 	if not ok then
 		notify("Error loading session: " .. tostring(err), vim.log.levels.ERROR)
 		return false
 	end
 
 	-- Older session files may still contain neo-tree windows; drop them.
-	for _, win in ipairs(vim.api.nvim_list_wins()) do
+	for _, win in ipairs(DesktopEnvironment.active_windows()) do
 		if vim.api.nvim_win_is_valid(win) and is_neotree_buffer(vim.api.nvim_win_get_buf(win)) then
-			pcall(vim.api.nvim_win_close, win, true)
+			pcall(DesktopEnvironment.close_window, win, true)
 		end
 	end
 	purge_neotree_buffers()
@@ -787,7 +839,7 @@ function M.load_workspace(ws_or_identifier)
 		end)
 	else
 		for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-			if is_transient_buffer(buf) then
+			if is_transient_buffer(buf) and not DesktopEnvironment.buffer_is_parked(buf) then
 				pcall(vim.api.nvim_buf_delete, buf, { force = true })
 			end
 		end
@@ -803,7 +855,7 @@ function M.load_workspace(ws_or_identifier)
 	end
 
 	target.updated_at = os.time()
-	M.current_workspace = target
+	workspace_state.current_workspace = target
 	-- Persist off the critical path: the in-memory record is already authoritative.
 	vim.schedule(function()
 		pcall(save_index, all, target.cwd)
@@ -895,8 +947,11 @@ function M.delete_workspace(ws_or_id, callback)
 
 	invalidate_index_cache()
 
-	if M.current_workspace and (M.current_workspace.id == target.id or M.current_workspace.name == target.name) then
-		M.current_workspace = nil
+	if
+		workspace_state.current_workspace
+		and (workspace_state.current_workspace.id == target.id or workspace_state.current_workspace.name == target.name)
+	then
+		workspace_state.current_workspace = nil
 	end
 	pcall(M.update_badge)
 
@@ -942,7 +997,7 @@ function M.close_to_menu()
 	end
 
 	local function close_all_and_open_alpha()
-		M.current_workspace = nil
+		workspace_state.current_workspace = nil
 		pcall(M.update_badge)
 		pcall(vim.cmd, "Neotree close")
 		purge_neotree_buffers()
@@ -953,7 +1008,12 @@ function M.close_to_menu()
 
 		local alpha_buf = vim.api.nvim_get_current_buf()
 		for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-			if buf ~= alpha_buf and vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].filetype ~= "alpha" then
+			if
+				buf ~= alpha_buf
+				and vim.api.nvim_buf_is_valid(buf)
+				and vim.bo[buf].filetype ~= "alpha"
+				and not DesktopEnvironment.buffer_is_parked(buf)
+			then
 				pcall(vim.api.nvim_buf_delete, buf, { force = true })
 			end
 		end
@@ -1139,7 +1199,7 @@ function M.update_badge()
 
 	if not badge_visible then
 		if badge_win and vim.api.nvim_win_is_valid(badge_win) then
-			pcall(vim.api.nvim_win_close, badge_win, true)
+			pcall(DesktopEnvironment.close_window, badge_win, true)
 			badge_win = nil
 		end
 		return
@@ -1189,7 +1249,7 @@ function M.update_badge()
 	end
 
 	if badge_win and vim.api.nvim_win_is_valid(badge_win) then
-		pcall(vim.api.nvim_win_set_config, badge_win, {
+		pcall(DesktopEnvironment.update_window, badge_win, {
 			relative = "editor",
 			row = row,
 			col = col,
@@ -1208,7 +1268,7 @@ function M.update_badge()
 			focusable = false,
 			zindex = 100,
 		}
-		local ok_win, win = pcall(vim.api.nvim_open_win, badge_buf, false, win_opts)
+		local ok_win, win = pcall(DesktopEnvironment.open_window, badge_buf, false, win_opts)
 		if ok_win and win and vim.api.nvim_win_is_valid(win) then
 			badge_win = win
 			vim.w[win].fox_workspace_badge = true
@@ -1234,7 +1294,7 @@ local function setup_badge_keymaps()
 
 	local function return_to_editor()
 		if badge_win and vim.api.nvim_win_is_valid(badge_win) then
-			pcall(vim.api.nvim_win_set_config, badge_win, { focusable = false })
+			pcall(DesktopEnvironment.update_window, badge_win, { focusable = false })
 		end
 		if prev_editor_win and vim.api.nvim_win_is_valid(prev_editor_win) then
 			pcall(vim.api.nvim_set_current_win, prev_editor_win)
@@ -1247,7 +1307,7 @@ local function setup_badge_keymaps()
 		vim.schedule(function()
 			M.update_badge()
 			if badge_win and vim.api.nvim_win_is_valid(badge_win) then
-				pcall(vim.api.nvim_win_set_config, badge_win, { focusable = true })
+				pcall(DesktopEnvironment.update_window, badge_win, { focusable = true })
 				pcall(vim.api.nvim_set_current_win, badge_win)
 			end
 		end)
@@ -1367,7 +1427,7 @@ function M.focus_badge()
 	setup_badge_keymaps()
 
 	-- Make badge window focusable and focus it
-	pcall(vim.api.nvim_win_set_config, badge_win, { focusable = true })
+	pcall(DesktopEnvironment.update_window, badge_win, { focusable = true })
 	pcall(vim.api.nvim_set_current_win, badge_win)
 
 	-- Autocmd to reset focusable on leaving the badge window
@@ -1377,7 +1437,7 @@ function M.focus_badge()
 		buffer = badge_buf,
 		callback = function()
 			if badge_win and vim.api.nvim_win_is_valid(badge_win) then
-				pcall(vim.api.nvim_win_set_config, badge_win, { focusable = false })
+				pcall(DesktopEnvironment.update_window, badge_win, { focusable = false })
 			end
 		end,
 	})

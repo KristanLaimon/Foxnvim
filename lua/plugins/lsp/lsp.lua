@@ -21,6 +21,8 @@
 --   in blink_sources.lua and editorconfig.lua.
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local function get_schema_uri(category, filename)
 	local path = vim.fs.normalize(vim.fn.stdpath("config") .. "/config/schemas/" .. category .. "/" .. filename)
 	return vim.uri_from_fname(path)
@@ -320,7 +322,7 @@ return {
 				vim.bo[float_buf].filetype = "markdown"
 				local width = math.max(50, math.min(80, vim.o.columns - 4))
 				local height = math.min(#lines + 2, vim.o.lines - 4)
-				local win = vim.api.nvim_open_win(float_buf, true, {
+				local win = DesktopEnvironment.open_window(float_buf, true, {
 					relative = "editor",
 					row = math.floor((vim.o.lines - height) / 2),
 					col = math.floor((vim.o.columns - width) / 2),

@@ -22,6 +22,8 @@
 --   * The buffer is `acwrite`, so `:w` inside the modal confirms too.
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = {}
 
 -- ============================================================================
@@ -143,7 +145,7 @@ function M.open(opts)
 	local z_val = z_index.next_zindex(name, { parent = opts.parent, offset = opts.offset or 50 })
 	win_opts.zindex = z_val
 
-	local win = vim.api.nvim_open_win(buf, true, win_opts)
+	local win = DesktopEnvironment.open_window(buf, true, win_opts)
 	z_index.register(name, win, { zindex = z_val, parent = opts.parent })
 	for option, value in pairs({ wrap = true, linebreak = true, scrolloff = 0, cursorline = false }) do
 		pcall(vim.api.nvim_set_option_value, option, value, { win = win })
@@ -165,7 +167,7 @@ function M.open(opts)
 			end)
 		end
 		if vim.api.nvim_win_is_valid(win) then
-			pcall(vim.api.nvim_win_close, win, true)
+			pcall(DesktopEnvironment.close_window, win, true)
 		end
 		if vim.api.nvim_win_is_valid(orig_win) then
 			pcall(vim.api.nvim_set_current_win, orig_win)
@@ -196,7 +198,7 @@ function M.open(opts)
 			config.relative, config.row, config.col = "editor", new_row, new_col
 		end
 
-		pcall(vim.api.nvim_win_set_config, win, config)
+		pcall(DesktopEnvironment.update_window, win, config)
 		pcall(vim.api.nvim_win_call, win, function()
 			vim.fn.winrestview({ topline = 1 })
 		end)

@@ -9,7 +9,7 @@ The **Environments Manager** allows managing up to 9 concurrent, isolated projec
 ## ⚡ Highlights
 
 - **9 Concurrent Project Slots**: Seamlessly switch between different project roots and working directories (`cwd`) with `<C-S-1>` through `<C-S-9>`.
-- **Instant In-Memory Performance**: Retains project buffers in memory and uses high-speed session snapshotting (~10ms) when hopping between environments, avoiding costly cold restarts.
+- **Live desktops**: Each environment owns its Neovim tabs, split layout, floating windows, window sizes, cursor positions, views, and focus. Switching parks the previous desktop and brings back the same windows, including open pickers and dialogs.
 - **Scoped LSP Server Management**:
   - When switching between environments, LSPs remain dormant in memory at 0% CPU without being needlessly restarted.
   - When closing an environment (`:EnvironmentClose` or `d` in menu), any LSP servers scoped strictly to that project root are stopped automatically to release RAM and CPU.
@@ -21,9 +21,12 @@ The **Environments Manager** allows managing up to 9 concurrent, isolated projec
   - The top bufferline tab bar dynamically filters out buffers from other environments, keeping your tab bar focused exclusively on the active project.
   - A statusline indicator badge (`󰒋 [Env N: name]`) appears automatically **only when > 1 environments are active**. When running in single-project mode, it is completely hidden.
 - **Session-only State & Workspaces Integration**:
-  - Slots, project roots, buffers, terminals, and UI snapshots live only in RAM until Neovim exits. No environment index or session files are read or written under `.foxnvim`, `.krsnvim`, or the Neovim data directory. Existing saved environment files are ignored.
+  - Slots, project roots, buffers, terminals, and desktops live only in RAM until Neovim exits. Existing saved environment files are ignored.
   - Changing projects through Recent Projects, a file explorer, or `:cd` updates the active slot. Switching away and back returns to its latest project. Custom slot names are preserved; automatic folder labels follow the new project. Other environments keep their buffers and LSPs.
   - Can export any environment slot as a named Workspace (`:EnvironmentSaveAsWorkspace`) or load any saved Workspace into an environment slot (`:EnvironmentLoadWorkspace`).
+  - When another desktop has open tabs, a Workspace export saves the current tab. Live environment switching still preserves every tab.
+
+FoxVim windows use `fox.core.desktop_environment` for window creation, updates, and closure. Native editor commands and plugin windows are tracked by their owning tab. Panels with state outside Neovim's windows can register `init`, `render`, `destroy`, and optional `suspend` methods on the current desktop. `MoveTo` invokes the lifecycle and restores focus. Modules can listen to the `User FoxDesktopEnter` event when they need to refresh for the newly active desktop.
 
 ---
 

@@ -1,3 +1,5 @@
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = {}
 local pending = {}
 
@@ -41,7 +43,7 @@ function M.confirm(target, on_close)
 		resolved = true
 		pending[target] = nil
 		if vim.api.nvim_win_is_valid(win) then
-			vim.api.nvim_win_close(win, true)
+			DesktopEnvironment.close_window(win, true)
 		end
 		if not vim.api.nvim_buf_is_valid(target) then
 			return

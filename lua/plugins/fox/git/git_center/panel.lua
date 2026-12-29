@@ -2,6 +2,8 @@
 -- FOX PLUGIN: Git Center -- Panel & Window Controller
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local lazy_req = require("fox.core.lazy_require")
 local git = lazy_req("fox.git.cmd")
 local diff = lazy_req("fox.git.diff")
@@ -347,7 +349,7 @@ function M.open_file_in_tab(file_path, cwd, target_type)
 		local cur_win = vim.api.nvim_get_current_win()
 		local win_config = vim.api.nvim_win_get_config(cur_win)
 		if win_config.relative ~= "" or vim.bo[vim.api.nvim_win_get_buf(cur_win)].buftype ~= "" then
-			for _, win in ipairs(vim.api.nvim_list_wins()) do
+			for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 				local cfg = vim.api.nvim_win_get_config(win)
 				if cfg.relative == "" and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == "" then
 					vim.api.nvim_set_current_win(win)
@@ -572,7 +574,7 @@ function M.open_git_center()
 	local z_index = require("fox.core.z_index")
 	local base_z = z_index.next_zindex("git_center")
 
-	config.main_win = vim.api.nvim_open_win(main_buf, true, {
+	config.main_win = DesktopEnvironment.open_window(main_buf, true, {
 		relative = "editor",
 		width = left_width,
 		height = total_height,
@@ -587,7 +589,7 @@ function M.open_git_center()
 
 	pcall(vim.cmd, "stopinsert")
 
-	config.tab_win = vim.api.nvim_open_win(tab_buf, false, {
+	config.tab_win = DesktopEnvironment.open_window(tab_buf, false, {
 		relative = "editor",
 		width = total_width + 2,
 		height = 1,
@@ -605,7 +607,7 @@ function M.open_git_center()
 	vim.bo[preview_buf].bufhidden = "wipe"
 	vim.bo[preview_buf].swapfile = false
 
-	config.preview_win = vim.api.nvim_open_win(preview_buf, false, {
+	config.preview_win = DesktopEnvironment.open_window(preview_buf, false, {
 		relative = "editor",
 		width = right_width,
 		height = total_height,
@@ -804,7 +806,7 @@ function M.open_git_center()
 				vim.api.nvim_buf_clear_namespace(preview_buf, diff.namespace, 0, -1)
 				vim.api.nvim_buf_clear_namespace(preview_buf, diff.ts_namespace, 0, -1)
 				vim.api.nvim_buf_clear_namespace(preview_buf, render.ns_panel, 0, -1)
-				pcall(vim.api.nvim_win_set_config, config.preview_win, { title = p_title, title_pos = "center" })
+				pcall(DesktopEnvironment.update_window, config.preview_win, { title = p_title, title_pos = "center" })
 				return
 			end
 
@@ -869,7 +871,7 @@ function M.open_git_center()
 					vim.api.nvim_buf_add_highlight(preview_buf, render.ns_panel, s.hl_group, s.row, s.col_start, s.col_end)
 				end
 
-				pcall(vim.api.nvim_win_set_config, config.preview_win, {
+				pcall(DesktopEnvironment.update_window, config.preview_win, {
 					title = string.format(" 🌿 Branch History: %s (%d commits) ", item.branch, #b_commits),
 					title_pos = "center",
 				})
@@ -893,7 +895,7 @@ function M.open_git_center()
 				vim.api.nvim_buf_clear_namespace(preview_buf, diff.ts_namespace, 0, -1)
 				vim.api.nvim_buf_clear_namespace(preview_buf, render.ns_panel, 0, -1)
 
-				pcall(vim.api.nvim_win_set_config, config.preview_win, {
+				pcall(DesktopEnvironment.update_window, config.preview_win, {
 					title = string.format(" 👁️ Commit: %s (Raw Git Log & Diff) ", item.commit_hash),
 					title_pos = "center",
 				})
@@ -925,7 +927,7 @@ function M.open_git_center()
 					vim.api.nvim_buf_clear_namespace(preview_buf, diff.ts_namespace, 0, -1)
 					vim.api.nvim_buf_clear_namespace(preview_buf, render.ns_panel, 0, -1)
 				end
-				pcall(vim.api.nvim_win_set_config, config.preview_win, {
+				pcall(DesktopEnvironment.update_window, config.preview_win, {
 					title = string.format(" 👁️ Stash: %s ", item.stash_index),
 					title_pos = "center",
 				})
@@ -943,7 +945,7 @@ function M.open_git_center()
 				vim.api.nvim_buf_clear_namespace(preview_buf, diff.ts_namespace, 0, -1)
 				vim.api.nvim_buf_clear_namespace(preview_buf, render.ns_panel, 0, -1)
 				pcall(
-					vim.api.nvim_win_set_config,
+					DesktopEnvironment.update_window,
 					config.preview_win,
 					{ title = " 👁️ Live Preview ", title_pos = "center" }
 				)
@@ -971,7 +973,7 @@ function M.open_git_center()
 			diff.apply_highlights_side_by_side_single(preview_buf, cached.l_kinds, cached.r_kinds, cached.col_w)
 
 			local type_label = item.type == "staged" and "STAGED" or (item.type == "untracked" and "UNTRACKED" or "UNSTAGED")
-			pcall(vim.api.nvim_win_set_config, config.preview_win, {
+			pcall(DesktopEnvironment.update_window, config.preview_win, {
 				title = string.format(" 👁️ Diff: %s [%s] ", item.file, type_label),
 				title_pos = "center",
 			})
@@ -988,7 +990,7 @@ function M.open_git_center()
 	config.update_preview = update_preview
 
 	vim.api.nvim_create_autocmd("CursorMoved", {
-		group = vim.api.nvim_create_augroup("FoxGitCenterPreview", { clear = true }),
+		group = require("fox.core.desktop_environment").augroup("FoxGitCenterPreview"),
 		buffer = main_buf,
 		callback = update_preview,
 	})

@@ -450,13 +450,14 @@ try {
   });
   await cdp('Fetch.enable', { patterns: [{urlPattern: 'https://github.com/user-attachments/assets/*'}, {urlPattern: 'https://img.shields.io/*'}] });
   await evaluate('openDocument("actual-readme.md")');
-  await until(() => evaluate('document.querySelectorAll("#content img").length === 3'), 'README images');
+  await until(() => evaluate('document.querySelectorAll("#content img").length === 4'), 'README images');
   const readmeImages = await evaluate('[...document.querySelectorAll("#content img")].map(image => ({src: image.getAttribute("src"), width: image.getAttribute("width"), link: image.parentElement.closest("a")?.href || ""}))');
   assert.ok(readmeImages.every(image => image.src?.startsWith('https://')), JSON.stringify(readmeImages));
   await until(() => evaluate('[...document.querySelectorAll("#content img")].every(image => image.naturalWidth === 1)'), 'remote README image downloads');
-  assert.equal(remoteRequests.length, 3);
-  assert.deepEqual(readmeImages.map(image => image.width), ['99%', null, '80%']);
+  assert.equal(remoteRequests.length, 4);
+  assert.deepEqual(readmeImages.map(image => image.width), ['99%', null, null, '80%']);
   assert.match(readmeImages[1].link, /github\.com\/KristanLaimon\/nvim\/stargazers/);
+  assert.equal(readmeImages[2].link, 'https://neovim.io/');
   assert.match(await evaluate('getComputedStyle(document.querySelector("#content img").closest("p")).textAlign'), /^(?:-webkit-)?center$/);
   await cdp('Fetch.disable');
   await evaluate('openDocument("start.md")');

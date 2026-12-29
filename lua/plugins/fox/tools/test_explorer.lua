@@ -1,5 +1,14 @@
 -- A workspace test tree. Language modules provide discovery and run adapters.
-local M = { states = {} }
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
+local explorers = DesktopEnvironment.scoped({})
+local M = setmetatable({}, {
+	__index = function(_, key)
+		if key == "states" then
+			return explorers()
+		end
+	end,
+})
 local state
 local highlights = vim.api.nvim_create_namespace("fox_test_explorer")
 local spinner = { "|", "/", "-", "\\" }
@@ -454,26 +463,26 @@ local function workspace_root()
 end
 
 function M.open()
-	for _, existing in pairs(M.states) do
+	for _, existing in pairs(explorers()) do
 		if existing.win == vim.api.nvim_get_current_win() then
-			vim.api.nvim_win_close(existing.win, true)
+			DesktopEnvironment.close_window(existing.win, true)
 			return
 		end
 	end
 	local root, scoped = workspace_root()
-	state = M.states[root]
+	state = explorers()[root]
 	if state and state.win and vim.api.nvim_win_is_valid(state.win) then
-		vim.api.nvim_win_close(state.win, true)
+		DesktopEnvironment.close_window(state.win, true)
 		return
 	end
 	if not state then
 		state = { root = root, projects = {}, rows = {}, output = "", status = "Ready", generation = 0, filter = "All" }
-		M.states[root] = state
+		explorers()[root] = state
 	end
 	state.buf = vim.api.nvim_create_buf(false, true)
 	vim.bo[state.buf].buftype, vim.bo[state.buf].bufhidden, vim.bo[state.buf].swapfile = "nofile", "wipe", false
 	vim.bo[state.buf].filetype = "fox_test_explorer"
-	state.win = vim.api.nvim_open_win(state.buf, true, {
+	state.win = DesktopEnvironment.open_window(state.buf, true, {
 		win = -1,
 		split = "right",
 		width = math.min(52, math.max(38, math.floor(vim.o.columns * 0.28)), math.max(1, vim.o.columns - 10)),
@@ -482,10 +491,10 @@ function M.open()
 	vim.wo[state.win].wrap, vim.wo[state.win].winfixwidth = false, true
 	vim.wo[state.win].signcolumn, vim.wo[state.win].foldcolumn = "no", "0"
 	bind(state.buf, "q", function()
-		vim.api.nvim_win_close(state.win, true)
+		DesktopEnvironment.close_window(state.win, true)
 	end)
 	bind(state.buf, "<Esc>", function()
-		vim.api.nvim_win_close(state.win, true)
+		DesktopEnvironment.close_window(state.win, true)
 	end)
 	local actions = { stop = stop, output = output }
 	actions.refresh_all = function()

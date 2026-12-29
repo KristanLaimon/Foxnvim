@@ -19,6 +19,8 @@
 --   :SecondaryGitSyncTerminal          Inject shell aliases to active terminals
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local lazy_req = require("fox.core.lazy_require")
 local sec_git = lazy_req("fox.git.secondary")
 local ui = lazy_req("fox.core.ui")
@@ -519,7 +521,7 @@ function M.open_manager()
 	end, opts)
 
 	vim.keymap.set("n", "w", function()
-		pcall(vim.api.nvim_win_close, win, true)
+		pcall(DesktopEnvironment.close_window, win, true)
 		M.switch_secondary_repo()
 	end, opts)
 
@@ -560,7 +562,7 @@ function M.open_manager()
 	end, opts)
 
 	vim.keymap.set("n", "e", function()
-		pcall(vim.api.nvim_win_close, win, true)
+		pcall(DesktopEnvironment.close_window, win, true)
 		local config_path = sec_git.get_config_path()
 		vim.cmd("edit " .. vim.fn.fnameescape(config_path))
 	end, opts)

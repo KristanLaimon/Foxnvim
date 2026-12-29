@@ -43,6 +43,7 @@ local path = lazy_req("fox.core.path")
 local ui = lazy_req("fox.core.ui")
 local dock = lazy_req("fox.core.dock")
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
 local M = {}
 
 -- ============================================================================
@@ -159,13 +160,22 @@ M.settings = {
 --- @field name string Task name, shown in notifications.
 --- @field task_item table|string|nil Definition, kept so the slot can restart.
 --- @field root string|nil Working directory the task ran in.
-M.slots = {}
-
---- Slot targeted by "toggle last output".
-M.last_slot = nil
-
---- Window to return focus to when a task output closes.
-M.origin_win = nil
+local task_state = DesktopEnvironment.scoped({ slots = {} })
+local desktop_fields = { slots = true, last_slot = true, origin_win = true }
+setmetatable(M, {
+	__index = function(_, key)
+		if desktop_fields[key] then
+			return task_state()[key]
+		end
+	end,
+	__newindex = function(self, key, value)
+		if desktop_fields[key] then
+			task_state()[key] = value
+		else
+			rawset(self, key, value)
+		end
+	end,
+})
 
 --- Convenience wrapper so every message carries the same title.
 --- @param msg string
@@ -322,7 +332,8 @@ function M.sync_task_slots()
 	for _, buf in ipairs(vim.api.nvim_list_bufs()) do
 		local is_task = vim.api.nvim_buf_is_valid(buf) and (vim.b[buf].fox_is_task or vim.bo[buf].filetype == "TaskRunner")
 
-		if is_task then
+		local owner = vim.b[buf].fox_env_slot
+		if is_task and (not owner or owner == (_G._fox_active_env_slot or 1)) then
 			local slot = vim.b[buf].fox_task_slot
 			if not slot or slot < 1 or slot > M.settings.max_slots then
 				slot = nil
@@ -340,7 +351,7 @@ function M.sync_task_slots()
 
 			if slot_is_free then
 				local win
-				for _, w in ipairs(vim.api.nvim_list_wins()) do
+				for _, w in ipairs(DesktopEnvironment.active_windows()) do
 					if vim.api.nvim_win_is_valid(w) and vim.api.nvim_win_get_buf(w) == buf then
 						win = w
 						break
@@ -354,6 +365,7 @@ function M.sync_task_slots()
 					name = vim.b[buf].fox_task_name or "Task Output",
 				}
 				vim.b[buf].fox_is_task = true
+				vim.b[buf].fox_env_slot = _G._fox_active_env_slot or 1
 				vim.b[buf].fox_task_slot = slot
 				M.last_slot = M.last_slot or slot
 			end
@@ -458,7 +470,7 @@ local function bind_dismiss_keys(buf, win, slot, origin_win)
 			pcall(vim.cmd, "wincmd p")
 		end
 		if vim.api.nvim_win_is_valid(win) then
-			pcall(vim.api.nvim_win_close, win, true)
+			pcall(DesktopEnvironment.close_window, win, true)
 		end
 		if M.slots[slot] and M.slots[slot].win == win then
 			M.slots[slot].win = nil
@@ -484,7 +496,7 @@ function M.toggle_slot_window(n)
 
 	if s.win and vim.api.nvim_win_is_valid(s.win) then
 		pcall(vim.cmd, "stopinsert")
-		pcall(vim.api.nvim_win_close, s.win, true)
+		pcall(DesktopEnvironment.close_window, s.win, true)
 		s.win = nil
 		if M.origin_win and vim.api.nvim_win_is_valid(M.origin_win) then
 			pcall(vim.api.nvim_set_current_win, M.origin_win)
@@ -616,7 +628,7 @@ local function reset_slot(slot, task_name, task_item, root, steps)
 			pcall(vim.fn.jobstop, prev.job_id)
 		end
 		if prev.win and vim.api.nvim_win_is_valid(prev.win) then
-			pcall(vim.api.nvim_win_close, prev.win, true)
+			pcall(DesktopEnvironment.close_window, prev.win, true)
 		end
 		if prev.buf and vim.api.nvim_buf_is_valid(prev.buf) then
 			pcall(vim.api.nvim_buf_delete, prev.buf, { force = true })
@@ -631,6 +643,7 @@ local function reset_slot(slot, task_name, task_item, root, steps)
 	vim.bo[buf].buflisted = false
 	vim.bo[buf].filetype = "TaskRunner"
 	vim.b[buf].fox_is_task = true
+	vim.b[buf].fox_env_slot = _G._fox_active_env_slot or 1
 	vim.b[buf].fox_task_slot = slot
 	vim.b[buf].fox_task_name = task_name
 
@@ -675,79 +688,96 @@ local function run_step_sequence(step_idx, steps, root, origin_win, task_name, s
 	end
 
 	local s = M.slots[slot]
+	local desktop = DesktopEnvironment.current()
 	local win, buf = s.win, s.buf
 
 	notify(string.format("🚀 Running Step %d/%d: %s", step_idx, total, task_name or "Task"))
 
 	--- Focuses the output window and lets the dismiss keys close it.
 	local function finish_and_arm_dismiss()
-		if M.slots[slot] then
-			M.slots[slot].job_id = nil
-		end
-		pcall(vim.cmd, "stopinsert")
-		if vim.api.nvim_win_is_valid(win) then
+		s.job_id = nil
+		if DesktopEnvironment.is_active(desktop) and vim.api.nvim_win_is_valid(win) then
+			pcall(vim.cmd, "stopinsert")
 			pcall(vim.api.nvim_set_current_win, win)
 		end
 		bind_dismiss_keys(buf, win, slot, origin_win)
 	end
 
+	local function finish(exit_code)
+		if not vim.api.nvim_buf_is_valid(buf) then
+			if opts.on_done then
+				opts.on_done(exit_code)
+			end
+			return
+		end
+
+		if s.is_killing_for_restart or s.is_killing then
+			-- Stopped or restarted by hand: never report success, or a waiting
+			-- caller would treat a cancelled build as a passing one.
+			if opts.on_done then
+				opts.on_done(exit_code == 0 and 1 or exit_code)
+			end
+			return
+		end
+
+		if exit_code ~= 0 then
+			finish_and_arm_dismiss()
+			show_failure_alert(step_idx, total, current_cmd, exit_code, total - step_idx)
+			if opts.on_done then
+				opts.on_done(exit_code)
+			end
+			return
+		end
+
+		if step_idx < total then
+			notify(string.format("✅ Step %d/%d completed. Starting Step %d/%d...", step_idx, total, step_idx + 1, total))
+			run_step_sequence(step_idx + 1, steps, root, origin_win, task_name, slot, task_item, opts)
+			return
+		end
+
+		finish_and_arm_dismiss()
+		if opts.close_on_success then
+			if vim.api.nvim_win_is_valid(win) then
+				DesktopEnvironment.close_window(win, true)
+			end
+			if M.slots[slot] and M.slots[slot].win == win then
+				M.slots[slot].win = nil
+			end
+			if origin_win and vim.api.nvim_win_is_valid(origin_win) then
+				vim.api.nvim_set_current_win(origin_win)
+			end
+		else
+			notify(
+				string.format(
+					"✅ Task chain '%s' (%d/%d steps) finished successfully. Press <Enter> to close.",
+					task_name or "Chain",
+					total,
+					total
+				)
+			)
+		end
+		if opts.on_done then
+			opts.on_done(0)
+		end
+	end
+
 	local function on_exit(_, exit_code)
 		vim.schedule(function()
-			if not vim.api.nvim_buf_is_valid(buf) then
-				if opts.on_done then
-					opts.on_done(exit_code)
-				end
+			local active = DesktopEnvironment.current()
+			if active == desktop then
+				finish(exit_code)
 				return
 			end
-
-			local cur = M.slots[slot]
-			if cur and (cur.is_killing_for_restart or cur.is_killing) then
-				-- Stopped or restarted by hand: never report success, or a waiting
-				-- caller would treat a cancelled build as a passing one.
-				if opts.on_done then
-					opts.on_done(exit_code == 0 and 1 or exit_code)
-				end
-				return
-			end
-
-			if exit_code ~= 0 then
-				finish_and_arm_dismiss()
-				show_failure_alert(step_idx, total, current_cmd, exit_code, total - step_idx)
-				if opts.on_done then
-					opts.on_done(exit_code)
-				end
-				return
-			end
-
-			if step_idx < total then
-				notify(string.format("✅ Step %d/%d completed. Starting Step %d/%d...", step_idx, total, step_idx + 1, total))
-				run_step_sequence(step_idx + 1, steps, root, origin_win, task_name, slot, task_item, opts)
-				return
-			end
-
-			finish_and_arm_dismiss()
-			if opts.close_on_success then
-				if vim.api.nvim_win_is_valid(win) then
-					vim.api.nvim_win_close(win, true)
-				end
-				if M.slots[slot] and M.slots[slot].win == win then
-					M.slots[slot].win = nil
-				end
-				if origin_win and vim.api.nvim_win_is_valid(origin_win) then
-					vim.api.nvim_set_current_win(origin_win)
-				end
+			local anchor = vim.api.nvim_win_is_valid(win) and win or origin_win
+			if anchor and vim.api.nvim_win_is_valid(anchor) then
+				DesktopEnvironment.window_call(anchor, function()
+					finish(exit_code)
+				end)
 			else
-				notify(
-					string.format(
-						"✅ Task chain '%s' (%d/%d steps) finished successfully. Press <Enter> to close.",
-						task_name or "Chain",
-						total,
-						total
-					)
-				)
-			end
-			if opts.on_done then
-				opts.on_done(0)
+				s.job_id = nil
+				if opts.on_done then
+					opts.on_done(exit_code)
+				end
 			end
 		end)
 	end
@@ -767,7 +797,9 @@ local function run_step_sequence(step_idx, steps, root, origin_win, task_name, s
 	end
 
 	s.job_id = job_id
-	vim.cmd("startinsert")
+	if DesktopEnvironment.is_active(desktop) then
+		vim.cmd("startinsert")
+	end
 end
 
 --- Runs a task definition, reusing the slot of a same-named running task.
@@ -824,7 +856,7 @@ function M.run_task_item(task_item, root, opts)
 		pcall(vim.fn.jobstop, s.job_id)
 		s.job_id = nil
 		if s.win and vim.api.nvim_win_is_valid(s.win) then
-			pcall(vim.api.nvim_win_close, s.win, true)
+			pcall(DesktopEnvironment.close_window, s.win, true)
 			s.win = nil
 		end
 		notify(string.format("⏹️ Stopped task '%s' (Slot #%d)", task_name, running_slot))

@@ -17,6 +17,8 @@
 --   * Fully in-memory -- no disk persistence.
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = {}
 
 --- Default base z-index for the lowest floating layer.
@@ -130,7 +132,7 @@ function M.register(name, wins, opts)
 		local handle_list = (type(wins) == "table" and not wins.relative) and wins or { wins }
 		for _, win in ipairs(handle_list) do
 			if type(win) == "number" and vim.api.nvim_win_is_valid(win) then
-				pcall(vim.api.nvim_win_set_config, win, { zindex = z_assigned })
+				pcall(DesktopEnvironment.update_window, win, { zindex = z_assigned })
 				comp.windows[win] = offset
 				M._win_to_component[win] = name
 
@@ -179,7 +181,7 @@ function M.bring_to_front(name)
 			c.base_zindex = M.BASE_ZINDEX + (idx - 1) * M.STEP
 			for win, offset in pairs(c.windows) do
 				if vim.api.nvim_win_is_valid(win) then
-					pcall(vim.api.nvim_win_set_config, win, { zindex = c.base_zindex + offset })
+					pcall(DesktopEnvironment.update_window, win, { zindex = c.base_zindex + offset })
 				end
 			end
 		end

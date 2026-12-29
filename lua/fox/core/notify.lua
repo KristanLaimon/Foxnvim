@@ -1,4 +1,6 @@
 -- Native toast queue shared by vim.notify, progress messages and compatibility callers.
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = { active_wins = {}, _progress_toasts = {} }
 local uv = vim.uv
 local records, history, items, queue = {}, {}, {}, {}
@@ -114,7 +116,7 @@ local function remove(item)
 	item.closed = true
 	restore_focus(item)
 	if item.win and vim.api.nvim_win_is_valid(item.win) then
-		pcall(vim.api.nvim_win_close, item.win, true)
+		pcall(DesktopEnvironment.close_window, item.win, true)
 	end
 	if item.buf and vim.api.nvim_buf_is_valid(item.buf) then
 		pcall(vim.api.nvim_buf_delete, item.buf, { force = true })
@@ -198,7 +200,7 @@ local function open(item, row)
 	vim.bo[item.buf].filetype = "notify"
 	item.origin = vim.api.nvim_get_current_win()
 	paint(item)
-	local ok, win = pcall(vim.api.nvim_open_win, item.buf, false, {
+	local ok, win = pcall(DesktopEnvironment.open_window, item.buf, false, {
 		relative = "editor",
 		style = "minimal",
 		border = "rounded",
@@ -233,7 +235,7 @@ local function open(item, row)
 		remove(item)
 		return false
 	end
-	vim.api.nvim_win_set_config(win, { focusable = false, mouse = true })
+	DesktopEnvironment.update_window(win, { focusable = false, mouse = true })
 	restore_focus(item)
 	return not item.closed
 end
@@ -266,7 +268,7 @@ local function animate(item, row, stamp)
 		mouse = true,
 	}
 	if not vim.deep_equal(item.layout, layout) then
-		vim.api.nvim_win_set_config(item.win, layout)
+		DesktopEnvironment.update_window(item.win, layout)
 		item.layout = layout
 	end
 	local blend = item.exiting and math.floor((item.exit_blend or 0) + (100 - (item.exit_blend or 0)) * ease)
@@ -296,7 +298,7 @@ local function tick()
 			if row + item.height + 2 > bottom then
 				-- A resize can make an existing window too large: requeue it intact.
 				restore_focus(item)
-				pcall(vim.api.nvim_win_close, item.win, true)
+				pcall(DesktopEnvironment.close_window, item.win, true)
 				if vim.api.nvim_buf_is_valid(item.buf) then
 					pcall(vim.api.nvim_buf_delete, item.buf, { force = true })
 				end

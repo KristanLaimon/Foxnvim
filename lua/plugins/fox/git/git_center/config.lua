@@ -10,6 +10,7 @@ local env_ok, env_mod = pcall(require, "fox.core.environment")
 local env = env_ok and env_mod.detect() or {}
 local is_mobile_or_proot = env.is_termux or env.is_proot or env.is_mobile or (vim.env.TERMUX_VERSION ~= nil)
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
 local M = {}
 
 -- ============================================================================
@@ -90,42 +91,16 @@ M.settings = {
 -- STATE -- open windows, submodules, and the commit form
 -- ============================================================================
 
-M.main_win, M.main_buf = nil, nil
-M.preview_win, M.preview_buf = nil, nil
-M.tab_win, M.tab_buf = nil, nil
-M.diff_modal_win, M.diff_modal_buf = nil, nil
-M.log_win, M.log_buf = nil, nil
-M.log_right_win, M.log_right_buf = nil, nil
-M.branch_win, M.branch_buf = nil, nil
-M.graph_win, M.graph_buf = nil, nil
-M.graph_right_win, M.graph_right_buf = nil, nil
-
---- RAM-cached active screen in Git Center: "panel", "log", "branch", "diff", "graph", "diff_mode"
-M.cached_view = "panel"
-M.cached_view_data = {}
-
---- Discovered repository list: [1] = root repository, [2..n] = submodules.
-M.submodules = {}
-
+local panel_state = DesktopEnvironment.scoped({
+	cached_view = "panel",
+	cached_view_data = {},
+	submodules = {},
+	active_submodule_idx = 1,
+	diff_cache = {},
+	line_map = {},
+	commit_data = { title = "", description = "", tag = "" },
+})
 M.ns_tabs = vim.api.nvim_create_namespace("fox_git_tabs")
-
---- Index of currently active submodule repository in `M.submodules`.
-M.active_submodule_idx = 1
-
---- Project root directory.
-M.root_dir = nil
-
---- Current left ratio (persisted per project and globally).
-M.current_left_ratio = nil
-
---- Formatted diffs, keyed "<type>:<file>". Cleared on every refresh.
-M.diff_cache = {}
-
---- Panel line number -> `{ type = "staged"|"unstaged"|"untracked", file = ... }`.
-M.line_map = {}
-
---- The commit form, kept between openings so a draft is not lost.
-M.commit_data = { title = "", description = "", tag = "" }
 
 --- Notification helper carrying the module's title.
 --- @param msg string
@@ -238,4 +213,11 @@ function M.save_left_ratio(root, ratio)
 	M.save_git_center_config(root, { left_ratio = ratio })
 end
 
-return M
+return setmetatable(M, {
+	__index = function(_, key)
+		return panel_state()[key]
+	end,
+	__newindex = function(_, key, value)
+		panel_state()[key] = value
+	end,
+})

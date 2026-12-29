@@ -10,6 +10,8 @@
 --   - Side preview pane with full commit details, changed files, and side-by-side diff.
 -- ============================================================================
 
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local lazy_req = require("fox.core.lazy_require")
 local ui = lazy_req("fox.core.ui")
 local diff = lazy_req("fox.git.diff")
@@ -593,7 +595,7 @@ function M.open(target_cwd, initial_mode)
 		return string.format(" Mode: %s │ %s │ %s/%s%s ", mode_str, count_str, order_str, conn_str, load_str)
 	end
 
-	local left_win = vim.api.nvim_open_win(left_buf, true, {
+	local left_win = DesktopEnvironment.open_window(left_buf, true, {
 		relative = "editor",
 		width = left_w,
 		height = tot_h,
@@ -619,7 +621,7 @@ function M.open(target_cwd, initial_mode)
 	vim.bo[right_buf].bufhidden = "wipe"
 	vim.bo[right_buf].swapfile = false
 
-	local right_win = vim.api.nvim_open_win(right_buf, false, {
+	local right_win = DesktopEnvironment.open_window(right_buf, false, {
 		relative = "editor",
 		width = right_w,
 		height = tot_h,
@@ -1352,7 +1354,7 @@ function M.open(target_cwd, initial_mode)
 	end
 
 	-- Autocmds
-	local augroup = vim.api.nvim_create_augroup("FoxGitKrakenGraph", { clear = true })
+	local augroup = require("fox.core.desktop_environment").augroup("FoxGitKrakenGraph")
 
 	vim.api.nvim_create_autocmd("CursorMoved", {
 		group = augroup,

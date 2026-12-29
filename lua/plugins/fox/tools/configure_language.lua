@@ -1,3 +1,5 @@
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local toolchain = require("fox.langs.toolchain")
 local ui = require("fox.core.ui")
 local list_highlights = vim.api.nvim_create_namespace("fox_language_configure")
@@ -80,10 +82,10 @@ local function edit(ctx, scope, category, name, server)
 		local buf, win = ui.float({ title = " " .. name .. " defaults ", lines = lines, width = 0.75, height = 0.65 })
 		maps(buf, {
 			q = function()
-				vim.api.nvim_win_close(win, true)
+				DesktopEnvironment.close_window(win, true)
 			end,
 			["<Esc>"] = function()
-				vim.api.nvim_win_close(win, true)
+				DesktopEnvironment.close_window(win, true)
 			end,
 		})
 	end)
@@ -171,7 +173,10 @@ local function open()
 			vim.list_extend(lines, hints)
 			local height = math.max(1, math.min(#lines, vim.o.lines - 4))
 			local row, col = ui.center(width, height)
-			vim.api.nvim_win_set_config(win, { relative = "editor", width = width, height = height, row = row, col = col })
+			DesktopEnvironment.update_window(
+				win,
+				{ relative = "editor", width = width, height = height, row = row, col = col }
+			)
 			vim.bo[list].modifiable = true
 			vim.api.nvim_buf_set_lines(list, 0, -1, false, lines)
 			vim.bo[list].modifiable = false
@@ -231,7 +236,7 @@ local function open()
 			end
 		end
 		local function back()
-			vim.api.nvim_win_close(win, true)
+			DesktopEnvironment.close_window(win, true)
 			show_cards()
 		end
 		maps(list, {

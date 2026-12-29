@@ -1,4 +1,6 @@
 -- Hover documentation at the pointer without moving the editing cursor.
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = {}
 local generation = 0
 local hover_win
@@ -8,7 +10,7 @@ function M.close()
 	generation = generation + 1
 	last_position = nil
 	if hover_win and vim.api.nvim_win_is_valid(hover_win) then
-		vim.api.nvim_win_close(hover_win, true)
+		DesktopEnvironment.close_window(hover_win, true)
 	end
 	hover_win = nil
 end

@@ -1,4 +1,23 @@
+local DesktopEnvironment = require("fox.core.desktop_environment")
+
 local M = rawget(_G, "FOX_PROJECT_SEARCH") or {}
+local search_state = DesktopEnvironment.panel_state({})
+search_state.state = rawget(M, "state")
+rawset(M, "state", nil)
+setmetatable(M, {
+	__index = function(_, key)
+		if key == "state" then
+			return search_state.state
+		end
+	end,
+	__newindex = function(self, key, value)
+		if key == "state" then
+			search_state.state = value
+		else
+			rawset(self, key, value)
+		end
+	end,
+})
 rawset(_G, "FOX_PROJECT_SEARCH", M)
 local engine = require("fox.core.project_replace")
 local preview = require("fox.core.preview_tab")
@@ -50,7 +69,7 @@ function M.close()
 	end
 	for _, item in ipairs(state.fields) do
 		if vim.api.nvim_win_is_valid(item.win) and vim.api.nvim_win_get_buf(item.win) == item.buf then
-			vim.api.nvim_win_close(item.win, true)
+			DesktopEnvironment.close_window(item.win, true)
 		end
 		if vim.api.nvim_buf_is_valid(item.buf) then
 			vim.api.nvim_buf_delete(item.buf, { force = true })
@@ -219,7 +238,7 @@ function M.refresh(immediate)
 		return engine.preview(state.root, search, replacement, glob, options)
 	end)
 	local function step()
-		if M.state ~= state or state.generation ~= generation then
+		if state.generation ~= generation or not vim.api.nvim_buf_is_valid(state.fields[4].buf) then
 			return
 		end
 		local ok, result = coroutine.resume(work)
@@ -234,7 +253,7 @@ function M.refresh(immediate)
 		render(state)
 	end
 	local function start()
-		if M.state ~= state or state.generation ~= generation then
+		if state.generation ~= generation or not vim.api.nvim_buf_is_valid(state.fields[4].buf) then
 			return
 		end
 		if vim.fn.executable("rg") ~= 1 then
@@ -243,7 +262,7 @@ function M.refresh(immediate)
 		end
 		local ok, process = pcall(vim.system, engine.command(search, options), { cwd = state.root }, function(result)
 			vim.schedule(function()
-				if M.state ~= state or state.generation ~= generation then
+				if state.generation ~= generation or not vim.api.nvim_buf_is_valid(state.fields[4].buf) then
 					return
 				end
 				state.process = nil
@@ -316,7 +335,7 @@ function M.open(replacing)
 		case_sensitive = false,
 		regex = false,
 		word = false,
-		group = vim.api.nvim_create_augroup("FoxProjectSearch", { clear = true }),
+		group = DesktopEnvironment.augroup("FoxProjectSearch"),
 	}
 	M.state = state
 	local below
@@ -325,7 +344,7 @@ function M.open(replacing)
 		vim.bo[buf].bufhidden = "wipe"
 		vim.bo[buf].filetype = index == 4 and "fox_search_results" or "fox_search_input"
 		vim.api.nvim_buf_set_name(buf, "fox-search://" .. buf)
-		local win = vim.api.nvim_open_win(
+		local win = DesktopEnvironment.open_window(
 			buf,
 			false,
 			below and { win = below, split = "above", height = 1 } or { win = -1, split = "right", width = state.width }
@@ -480,7 +499,14 @@ function M.open(replacing)
 			end,
 		})
 	end
-	vim.api.nvim_create_autocmd("DirChanged", { group = state.group, callback = M.close })
+	vim.api.nvim_create_autocmd("DirChanged", {
+		group = state.group,
+		callback = function()
+			if M.state == state then
+				M.close()
+			end
+		end,
+	})
 	render(state)
 	M.focus(1, true)
 end
