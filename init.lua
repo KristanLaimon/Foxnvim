@@ -66,8 +66,8 @@ if vim.g.neovide then
 	vim.g.neovide_window_blurred = false
 	-- vim.g.neovide_opacity = 0.95
 	-- vim.g.neovide_normal_opacity = 0.95
-	vim.g.neovide_opacity = 0.98
-	vim.g.neovide_normal_opacity = 98
+	vim.g.neovide_opacity = 1
+	vim.g.neovide_normal_opacity = 1
 
 	-- Cursor Motion & Trail Animation (Time in seconds)
 	-- Try setting to 0.25 for slow motion, 0.05 for super snappy, or 0.0 to disable.
